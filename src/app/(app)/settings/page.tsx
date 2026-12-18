@@ -1,0 +1,68 @@
+import type { Metadata } from 'next';
+import { PageHeader } from '@/components/page-header';
+import { Button } from '@/components/ui/button';
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { hasRole } from '@/lib/roles';
+import { signOutNow } from '@/server/auth/actions';
+import { requireWorkspace } from '@/server/auth/context';
+import { listInvites, listMembers } from '@/server/services/team';
+import { SettingsForm } from './settings-form';
+import { Team } from './team';
+
+export const metadata: Metadata = { title: 'Settings' };
+
+export default async function SettingsPage() {
+  const { user, workspace, role } = await requireWorkspace();
+  const canManage = hasRole(role, 'admin');
+  const [members, invites] = await Promise.all([
+    listMembers(workspace.id),
+    canManage ? listInvites(workspace.id) : [],
+  ]);
+  const { senderName, bookingUrl, onApprove, dailySendCap, emailFooter } = workspace.settings;
+
+  return (
+    <>
+      <PageHeader
+        kicker="Your workspace"
+        title="Settings"
+        subtitle="How FlareFlo sends, and what it signs your messages with."
+      />
+      <div className="grid gap-6">
+        <Card className="shadow-none">
+          <CardHeader>
+            <CardTitle>
+              <h2>Sending</h2>
+            </CardTitle>
+          </CardHeader>
+          <CardContent>
+            {canManage ? (
+              <SettingsForm
+                initial={{
+                  name: workspace.name,
+                  senderName,
+                  bookingUrl,
+                  onApprove,
+                  dailySendCap,
+                  emailFooter,
+                }}
+              />
+            ) : (
+              <p className="text-muted-foreground">
+                Your founder or an admin manages these settings.
+              </p>
+            )}
+          </CardContent>
+        </Card>
+        <Team members={members} invites={invites} canManage={canManage} currentUserId={user.id} />
+        <form action={signOutNow} className="flex flex-wrap items-center gap-3 text-sm">
+          <span className="text-muted-foreground min-w-0 break-words">
+            Signed in as {user.email}
+          </span>
+          <Button variant="outline" size="sm">
+            Sign out
+          </Button>
+        </form>
+      </div>
+    </>
+  );
+}

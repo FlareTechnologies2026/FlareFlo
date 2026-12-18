@@ -1,0 +1,41 @@
+import { z } from 'zod';
+
+/** Treats `KEY=` in an env file the same as a missing key. */
+const optional = <T extends z.ZodType>(schema: T) =>
+  z.preprocess((v) => (v === '' ? undefined : v), schema.optional());
+
+const envSchema = z.object({
+  MONGODB_URI: z
+    .string()
+    .regex(/^mongodb(\+srv)?:\/\//, 'must start with mongodb:// or mongodb+srv://'),
+  AUTH_SECRET: z.string().min(32, 'must be at least 32 characters'),
+  AUTH_GOOGLE_ID: z.string().min(1),
+  AUTH_GOOGLE_SECRET: z.string().min(1),
+  ENCRYPTION_KEY: z
+    .string()
+    .refine((v) => Buffer.from(v, 'base64').length === 32, 'must be 32 bytes, base64 encoded'),
+  APP_URL: z.url({ protocol: /^https?$/ }).transform((v) => v.replace(/\/+$/, '')),
+  ANTHROPIC_API_KEY: optional(z.string().min(1)),
+});
+
+export type Env = z.infer<typeof envSchema>;
+
+/** Parses env vars. The error names the variables only, never their values. */
+export function parseEnv(source: Record<string, string | undefined>): Env {
+  const result = envSchema.safeParse(source);
+  if (result.success) return result.data;
+  const problems = result.error.issues.map((i) => `  - ${i.path.join('.')}: ${i.message}`);
+  throw new Error(
+    `Invalid environment variables:\n${problems.join('\n')}\nSee .env.example for what each one is.`,
+  );
+}
+
+let cached: Env | undefined;
+
+/**
+ * Validated env. Read lazily so `next build` and CI work without secrets.
+ * `instrumentation.ts` and `worker.ts` call it at boot, so a bad config fails at startup.
+ */
+export function getEnv(): Env {
+  return (cached ??= parseEnv(process.env));
+}

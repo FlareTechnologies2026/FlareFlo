@@ -1,0 +1,91 @@
+@import 'tailwindcss';
+@import 'tw-animate-css';
+
+/* FlareFlo tokens. Change the look here; components only use these names. */
+:root {
+  color-scheme: light dark;
+  --background: #ffffff;
+  --ink: #0b0b0c;
+  --muted-ink: #5f5f66;
+  --line: #e3e3e6;
+  --soft: #f5f5f6;
+  --red: #e4002b; /* red text and marks */
+  --red-fill: #e4002b; /* behind white text */
+  --ok: #0f7a4d;
+  --warn: #8f5a00;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --background: #0e0e10;
+    --ink: #f4f4f5;
+    --muted-ink: #a6a6ae;
+    --line: #2c2c31;
+    --soft: #1a1a1d;
+    --red: #ff5a70;
+    --red-fill: #e4002b;
+    --ok: #4cc38a;
+    --warn: #f0b252;
+  }
+}
+
+@theme inline {
+  --font-sans: var(--font-archivo), system-ui, sans-serif;
+
+  --color-background: var(--background);
+  --color-ink: var(--ink);
+  --color-line: var(--line);
+  --color-soft: var(--soft);
+  --color-red: var(--red);
+  --color-ok: var(--ok);
+  --color-warn: var(--warn);
+
+  /* Names shadcn/ui components expect */
+  --color-foreground: var(--ink);
+  --color-card: var(--background);
+  --color-card-foreground: var(--ink);
+  --color-popover: var(--background);
+  --color-popover-foreground: var(--ink);
+  --color-primary: var(--red-fill);
+  --color-primary-foreground: #ffffff;
+  --color-secondary: var(--soft);
+  --color-secondary-foreground: var(--ink);
+  --color-muted: var(--soft);
+  --color-muted-foreground: var(--muted-ink);
+  --color-accent: var(--soft);
+  --color-accent-foreground: var(--ink);
+  --color-destructive: var(--red-fill);
+  --color-border: var(--line);
+  --color-input: var(--line);
+  --color-ring: var(--ink);
+
+  --radius-sm: 4px;
+  --radius-md: 6px;
+  --radius-lg: 8px;
+  --radius-xl: 10px;
+}
+
+@layer base {
+  * {
+    @apply border-line outline-ring/50;
+  }
+  body {
+    @apply bg-background text-ink font-sans antialiased;
+  }
+  h1,
+  h2,
+  h3 {
+    @apply text-balance;
+  }
+  button:not(:disabled),
+  [role='button']:not(:disabled) {
+    cursor: pointer;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    ::before,
+    ::after {
+      animation-duration: 0.01ms !important;
+      transition-duration: 0.01ms !important;
+    }
+  }
+}
