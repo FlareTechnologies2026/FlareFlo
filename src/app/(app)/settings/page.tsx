@@ -5,6 +5,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { hasRole } from '@/lib/roles';
 import { signOutNow } from '@/server/auth/actions';
 import { requireWorkspace } from '@/server/auth/context';
+import { getUsageThisMonth } from '@/server/services/ai-usage';
 import { listInvites, listMembers } from '@/server/services/team';
 import { SettingsForm } from './settings-form';
 import { Team } from './team';
@@ -14,9 +15,10 @@ export const metadata: Metadata = { title: 'Settings' };
 export default async function SettingsPage() {
   const { user, workspace, role } = await requireWorkspace();
   const canManage = hasRole(role, 'admin');
-  const [members, invites] = await Promise.all([
+  const [members, invites, usage] = await Promise.all([
     listMembers(workspace.id),
     canManage ? listInvites(workspace.id) : [],
+    getUsageThisMonth(workspace.id),
   ]);
   const { senderName, bookingUrl, onApprove, dailySendCap, emailFooter } = workspace.settings;
 
@@ -54,6 +56,10 @@ export default async function SettingsPage() {
           </CardContent>
         </Card>
         <Team members={members} invites={invites} canManage={canManage} currentUserId={user.id} />
+        <p className="text-muted-foreground text-sm">
+          AI usage this month: {usage.tokens.toLocaleString('en-US')} tokens in{' '}
+          {usage.calls.toLocaleString('en-US')} {usage.calls === 1 ? 'call' : 'calls'}.
+        </p>
         <form action={signOutNow} className="flex flex-wrap items-center gap-3 text-sm">
           <span className="text-muted-foreground min-w-0 break-words">
             Signed in as {user.email}

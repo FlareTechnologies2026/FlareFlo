@@ -7,7 +7,6 @@ export const MONGODB_URI = `mongodb://127.0.0.1:${MONGO_PORT}/e2e`;
 
 const client = new MongoClient(MONGODB_URI);
 export const db = () => client.db();
-export const closeDb = () => client.close();
 
 /** Stands in for Google: stores a user and session the way Auth.js does, then sets the cookie. */
 export async function signInAs(context: BrowserContext, name: string) {

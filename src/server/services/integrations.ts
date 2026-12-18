@@ -1,6 +1,7 @@
+import { isClaudeReady } from '@/server/integrations/anthropic';
 import { Integration } from '@/server/db/models/integration';
 
-export type ToolStatus = 'missing' | 'connected' | 'reauth';
+export type ToolStatus = 'missing' | 'connected' | 'reauth' | 'ready' | 'unavailable';
 
 export interface ConnectedTool {
   id: string;
@@ -23,6 +24,6 @@ export async function listConnectedTools(workspaceId: string): Promise<Connected
   };
   return [
     ...PROVIDERS.map(([id, label]) => ({ id, label, status: statusOf(id) })),
-    { id: 'claude', label: 'Claude AI', status: 'missing' },
+    { id: 'claude', label: 'Claude AI', status: isClaudeReady() ? 'ready' : 'unavailable' },
   ];
 }

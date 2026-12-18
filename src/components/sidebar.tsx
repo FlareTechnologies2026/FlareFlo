@@ -33,6 +33,8 @@ const STATUS: Record<ConnectedTool['status'], { label: string; dot: string }> = 
   missing: { label: 'Not added', dot: 'bg-muted-foreground/50' },
   connected: { label: 'Connected', dot: 'bg-ok' },
   reauth: { label: 'Reconnect', dot: 'bg-red' },
+  ready: { label: 'Ready', dot: 'bg-ok' },
+  unavailable: { label: 'Unavailable', dot: 'bg-red' },
 };
 
 interface SidebarProps {
