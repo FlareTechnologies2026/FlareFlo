@@ -4,5 +4,6 @@ Object.assign(process.env, {
   AUTH_GOOGLE_ID: 'test',
   AUTH_GOOGLE_SECRET: 'test',
   ENCRYPTION_KEY: Buffer.alloc(32, 7).toString('base64'),
+  ANTHROPIC_API_KEY: 'test-key',
   APP_URL: 'http://localhost:3000',
 });

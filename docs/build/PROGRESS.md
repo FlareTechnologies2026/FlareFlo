@@ -31,3 +31,20 @@ Tests need no setup. They download and run a throwaway MongoDB. For browser test
 **Not tested yet**
 - A real Google sign-in and a real Atlas database. Browser tests create the session directly and check the request sent to Google.
 - The worker's clean exit on SIGTERM. Windows can't send that signal, so check it on Linux.
+
+## Phase 2: Ideal customer and the Claude layer
+
+**Built:** `generateJson` (the only way the app calls Claude), the `icpDraft` prompt, the "Who you sell to" page with autosave and "Fill the rest for me", Claude's status in the sidebar, and AI usage in Settings.
+
+**Decisions**
+- **Models:** `claude-sonnet-5-5` for writing and `claude-haiku-5-5` for tagging, both current when this was built.
+- **JSON:** uses the API's structured outputs, then checks the answer with Zod. These models reject prefilled answers, so that option in the brief was not used.
+- **`maxTokens` defaults to 8,000, not 2,000.** Sonnet 5.5 thinks before it answers, and that counts towards the limit, so 2,000 could cut answers off. It is a ceiling; you pay only for tokens used. Effort is set to `low` to keep replies quick.
+- **Retries on 429 and 529** use the SDK's own backoff (3 tries in total), which also follows the API's `retry-after`.
+- **`ANTHROPIC_API_KEY` is still optional at startup.** The brief calls it required but also asks for an "Unavailable" status, which could never show if the app refused to start. Calls without a key fail with a plain message.
+- **Autosave sends only the answers that changed**, so two open tabs don't overwrite each other's other answers.
+- **A booking link is saved only once it is a valid `https://` link.**
+
+**Env vars:** none new. Set `ANTHROPIC_API_KEY` to use Claude.
+
+**Not tested yet:** the real Claude API. Tests use the real SDK against a stand-in server, so check the quality and speed of "Fill the rest for me" with a real key.

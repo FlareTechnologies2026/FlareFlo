@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { closeDb, db, signInAs } from './db';
+import { db, signInAs } from './db';
 
 const PAGES = [
   ['/', "You don't need a sales team yet."],
@@ -11,8 +11,6 @@ const PAGES = [
   ['/network', 'Meet founders'],
   ['/settings', 'Settings'],
 ] as const;
-
-test.afterAll(closeDb);
 
 test('signed-out visitors go to sign-in, which asks Google for basic scopes only', async ({
   page,
