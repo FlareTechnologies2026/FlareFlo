@@ -7,8 +7,12 @@ import { signOutNow } from '@/server/auth/actions';
 import { requireWorkspace } from '@/server/auth/context';
 import { getUsageThisMonth } from '@/server/services/ai-usage';
 import { listConnectedTools } from '@/server/services/integrations';
+import { listBlocked } from '@/server/services/do-not-contact';
+import { getMailboxes } from '@/server/services/mailboxes';
 import { listInvites, listMembers } from '@/server/services/team';
 import { ConnectedTools } from './connected-tools';
+import { DoNotContact } from './do-not-contact';
+import { GmailTool } from './gmail-tool';
 import { SettingsForm } from './settings-form';
 import { Team } from './team';
 
@@ -17,11 +21,13 @@ export const metadata: Metadata = { title: 'Settings' };
 export default async function SettingsPage() {
   const { user, workspace, role } = await requireWorkspace();
   const canManage = hasRole(role, 'admin');
-  const [members, invites, usage, tools] = await Promise.all([
+  const [members, invites, usage, tools, { mailboxes, sender }, blocked] = await Promise.all([
     listMembers(workspace.id),
     canManage ? listInvites(workspace.id) : [],
     getUsageThisMonth(workspace.id),
     listConnectedTools(workspace.id),
+    getMailboxes(workspace.id),
+    canManage ? listBlocked(workspace.id) : null,
   ]);
   const { senderName, bookingUrl, onApprove, dailySendCap, emailFooter } = workspace.settings;
 
@@ -61,7 +67,15 @@ export default async function SettingsPage() {
         <ConnectedTools
           apollo={tools.find((tool) => tool.id === 'apollo')?.status ?? 'missing'}
           canManage={canManage}
-        />
+        >
+          <GmailTool
+            mailboxes={mailboxes}
+            senderId={sender?.userId ?? null}
+            userId={user.id}
+            canManage={canManage}
+          />
+        </ConnectedTools>
+        {blocked && <DoNotContact initial={blocked} />}
         <Team members={members} invites={invites} canManage={canManage} currentUserId={user.id} />
         <p className="text-muted-foreground text-sm">
           AI usage this month: {usage.tokens.toLocaleString('en-US')} tokens in{' '}

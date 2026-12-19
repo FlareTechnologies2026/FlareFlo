@@ -6,7 +6,7 @@
 2. `cp .env.example .env.local`, then fill it in:
    - **`MONGODB_URI`**: in Atlas, create a database user, allow your IP address, and copy the connection string. Put the database name `flareflo` before the `?`. Without a name, MongoDB uses a database called `test`.
    - **`AUTH_SECRET`** and **`ENCRYPTION_KEY`**: run `openssl rand -base64 32` once for each. Don't reuse the same value.
-   - **`AUTH_GOOGLE_ID`** and **`AUTH_GOOGLE_SECRET`**: in Google Cloud Console, set up the OAuth consent screen, then go to Credentials > Create credentials > OAuth client ID > Web application. Add the redirect URI `http://localhost:3000/api/auth/callback/google`. While the app is in "Testing", add each person's Google address as a test user.
+   - **`AUTH_GOOGLE_ID`** and **`AUTH_GOOGLE_SECRET`**: in Google Cloud Console, set up the OAuth consent screen, then go to Credentials > Create credentials > OAuth client ID > Web application. Add the redirect URIs `http://localhost:3000/api/auth/callback/google` (sign-in) and `http://localhost:3000/api/integrations/gmail/callback` (connecting Gmail). Phase 5 lists the Gmail steps. While the app is in "Testing", add each person's Google address as a test user.
    - **`APP_URL`**: `http://localhost:3000`
 3. `npm run dev`, and `npm run worker` in a second terminal.
 
@@ -100,3 +100,35 @@ Tests need no setup. They download and run a throwaway MongoDB. For browser test
 **Env vars:** none new.
 
 **Not tested yet:** the real Claude and Apollo APIs. Read a few real messages before relying on the tone.
+
+## Phase 5: Gmail drafts and sending
+
+**Built:** connecting Gmail, the Gmail client, delivery in the worker, the daily limit, spacing and pause, retry, the do-not-contact list, and the delivery status on the Approve page.
+
+**Google Cloud setup**
+1. APIs & Services > Library: turn on the **Gmail API**.
+2. Credentials > your OAuth client: add the redirect URI `<APP_URL>/api/integrations/gmail/callback`, next to the sign-in one.
+3. OAuth consent screen > Data access: add the scope `https://www.googleapis.com/auth/gmail.compose`.
+4. OAuth consent screen > Audience: add every Gmail address that will connect as a test user.
+
+**Google's docs, checked on 19 December 2026**
+
+| | Confirmed | Different from the overview |
+|---|---|---|
+| Scope | `gmail.compose` covers drafts, sending and reading your own address | It is listed as **restricted**, not sensitive. So Google's verification and security assessment are needed before launch even without reply tracking. `gmail.send` is only sensitive, but can't make drafts. |
+| Test mode | Up to your test list | Google ends the access **after 7 days**, so testers reconnect every week. |
+| Errors | 429, and 403 with a rate-limit reason, mean slow down. 5xx can be tried again. | |
+
+**Decisions**
+- **One timer job, not one job per email.** `deliver-messages` runs every 3 seconds and reads what is due from the database. Pausing, the daily limit and a killed worker then need nothing special, and no job can get lost.
+- **Never twice wins over retrying.** The brief says to retry 5xx errors. For sends we retry only when Gmail surely did nothing (429, 503, or no connection). After a 500, 502, 504 or a lost connection the email may have gone out, so it shows as failed with "check Gmail before you try again". The same goes for an email a worker was sending when it was killed. Drafts are retried after any 5xx.
+- **Lost access puts messages on hold** instead of marking each one as failed. They wait, nothing is retried, and after reconnecting the founder presses one button to deliver them. The same button covers messages approved before Gmail was connected, also in Phase 4.
+- **What the button said is what happens.** Draft or send is fixed when you approve. If someone changes the setting while your page is open, approving is refused and the page asks you to look again.
+- **Whose mailbox:** one mailbox sends for the workspace, because every message is signed with the same name. It is the owner's, or the first one connected, until an admin picks another in Settings. Only owners and admins can connect one. Anyone can disconnect their own. Removing someone from the team disconnects theirs.
+- **The daily limit** counts sends in the last 24 hours, including ones we aren't sure about. Drafts don't count and go out at once.
+- **Do-not-contact** moved from a field on Workspace to its own collection. A pasted line with an email address blocks only that address, not the company next to it.
+- **nodemailer is version 10**, which builds the emails. Auth.js asks for version 8, which has known security holes. `package.json` overrides it. Auth.js uses nodemailer only for email sign-in links, which we don't have.
+
+**Env vars added:** `GOOGLE_BASE_URL` (tests only).
+
+**Not tested yet:** the real Gmail API. Tests use a stand-in built from Google's docs. Connect your own Gmail, approve one message as a draft, and check To, Subject and text before you turn on sending.

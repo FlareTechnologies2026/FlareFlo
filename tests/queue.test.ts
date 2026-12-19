@@ -4,6 +4,7 @@ import { ProviderError } from '@/lib/errors';
 import { draftPatchSchema, type Kind, type ReviewMode } from '@/lib/queue';
 import { ApolloUsage } from '@/server/db/models/apollo-usage';
 import { AuditLog } from '@/server/db/models/audit-log';
+import { DoNotContact } from '@/server/db/models/do-not-contact';
 import { Icp } from '@/server/db/models/icp';
 import { Lead } from '@/server/db/models/lead';
 import { QueueItem } from '@/server/db/models/queue-item';
@@ -170,6 +171,14 @@ describe('writing', () => {
     expect((await requestMessages(by, leadIds)).total).toBe(1);
   });
 
+  it('leaves out people on the do-not-contact list', async () => {
+    const by = await makeWorkspace();
+    const [blocked] = await makeLeads(by.workspaceId, 1, { email: 'tim@mail.blocked.com' });
+    const [fine] = await makeLeads(by.workspaceId, 1, { email: 'tim@fine.com' });
+    await DoNotContact.create({ workspaceId: by.workspaceId, domain: 'blocked.com' });
+    expect(await requestMessages(by, [blocked, fine])).toMatchObject({ total: 1, skipped: 1 });
+  });
+
   it("never writes to another workspace's leads", async () => {
     const [a, b] = [await makeWorkspace(), await makeWorkspace()];
     const theirs = await makeLeads(b.workspaceId, 1);
@@ -182,7 +191,7 @@ describe('approving', () => {
     const by = await makeWorkspace();
     const { id } = await makeItem(by, { to: 'a@x.com' });
     const results = await Promise.allSettled(
-      Array.from({ length: 5 }, () => queue.approve(by, id)),
+      Array.from({ length: 5 }, () => queue.approve(by, id, 'draft')),
     );
     expect(results.filter((r) => r.status === 'fulfilled')).toHaveLength(1);
     expect(results.find((r) => r.status === 'rejected')).toMatchObject({
@@ -200,21 +209,27 @@ describe('approving', () => {
   it('without an email: customers go to LinkedIn, investors are refused', async () => {
     const by = await makeWorkspace();
     const customer = await makeItem(by);
-    await queue.approve(by, customer.id);
+    await queue.approve(by, customer.id, 'draft');
     expect(await statusOf(customer.id)).toBe('approved_linkedin');
     expect(await leadStatus(customer.leadId)).toBe('linkedin');
     const investor = await makeItem(by, { kind: 'investor' });
-    await expect(queue.approve(by, investor.id)).rejects.toMatchObject({ code: 'no_email' });
+    await expect(queue.approve(by, investor.id, 'draft')).rejects.toMatchObject({
+      code: 'no_email',
+    });
     expect(await statusOf(investor.id)).toBe('waiting');
   });
 
   it('refuses empty emails and blocked addresses', async () => {
     const by = await makeWorkspace();
     const empty = await makeItem(by, { to: 'a@x.com', subject: ' ' });
-    await expect(queue.approve(by, empty.id)).rejects.toMatchObject({ code: 'empty_message' });
+    await expect(queue.approve(by, empty.id, 'draft')).rejects.toMatchObject({
+      code: 'empty_message',
+    });
     const blocked = await makeItem(by, { to: 'a@blocked.com' });
-    await Workspace.updateOne({ _id: by.workspaceId }, { doNotContact: ['blocked.com'] });
-    await expect(queue.approve(by, blocked.id)).rejects.toMatchObject({ code: 'do_not_contact' });
+    await DoNotContact.create({ workspaceId: by.workspaceId, domain: 'blocked.com' });
+    await expect(queue.approve(by, blocked.id, 'draft')).rejects.toMatchObject({
+      code: 'do_not_contact',
+    });
     expect(await approvals(by)).toMatchObject({ customer: 0 });
   });
 
@@ -224,7 +239,7 @@ describe('approving', () => {
     await queue.skip(by, id);
     expect(await leadStatus(leadId)).toBe('new');
     const handled = { code: 'already_handled' };
-    await expect(queue.approve(by, id)).rejects.toMatchObject(handled);
+    await expect(queue.approve(by, id, 'draft')).rejects.toMatchObject(handled);
     await expect(queue.skip(by, id)).rejects.toMatchObject(handled);
     await expect(queue.updateDraft(by, id, { body: 'x' })).rejects.toMatchObject(handled);
   });
@@ -233,11 +248,11 @@ describe('approving', () => {
     const [a, b] = [await makeWorkspace(), await makeWorkspace()];
     const { id } = await makeItem(b, { to: 'a@x.com' });
     const missing = { status: 404 };
-    await expect(queue.approve(a, id)).rejects.toMatchObject(missing);
+    await expect(queue.approve(a, id, 'draft')).rejects.toMatchObject(missing);
     await expect(queue.skip(a, id)).rejects.toMatchObject(missing);
     await expect(queue.updateDraft(a, id, { body: 'x' })).rejects.toMatchObject(missing);
     await expect(queue.findEmail(a, id)).rejects.toThrow();
-    expect(await queue.approveMany(a, 'customer', [id])).toEqual({ approved: 0, left: 1 });
+    expect(await queue.approveMany(a, 'customer', [id], 'draft')).toEqual({ approved: 0, left: 1 });
     const view = await queue.getQueue(a.workspaceId, { kind: 'customer', page: 1, showDone: true });
     expect(view.cards).toEqual([]);
     expect(await statusOf(id)).toBe('waiting');
@@ -255,9 +270,13 @@ describe('review modes', () => {
     await setMode(by, 'auto');
     const forbidden = { status: 403 };
     await expect(setMode(member, 'review')).rejects.toMatchObject(forbidden);
-    await expect(queue.approve(member, id)).rejects.toMatchObject(forbidden);
-    await expect(queue.approveMany(member, 'customer', [id])).rejects.toMatchObject(forbidden);
-    await expect(queue.approveRest(member, 'customer', 1)).rejects.toMatchObject(forbidden);
+    await expect(queue.approve(member, id, 'draft')).rejects.toMatchObject(forbidden);
+    await expect(queue.approveMany(member, 'customer', [id], 'draft')).rejects.toMatchObject(
+      forbidden,
+    );
+    await expect(queue.approveRest(member, 'customer', 1, 'draft')).rejects.toMatchObject(
+      forbidden,
+    );
     expect(await statusOf(id)).toBe('waiting');
     await queue.updateDraft(member, id, { subject: 'Better' });
     await queue.skip(member, id);
@@ -271,17 +290,22 @@ describe('review modes', () => {
     const left = async (kind: Kind) =>
       (await queue.getQueue(by.workspaceId, { kind, page: 1, showDone: false })).leftToReview;
 
-    for (let i = 0; i < 9; i++) await queue.approve(by, (await makeItem(by, { to: 'a@x.com' })).id);
+    for (let i = 0; i < 9; i++)
+      await queue.approve(by, (await makeItem(by, { to: 'a@x.com' })).id, 'draft');
     expect(await left('customer')).toBe(1);
     expect(await left('investor')).toBe(10);
     await makeItem(by, { to: 'b@x.com' });
     const noEmail = await makeItem(by);
-    await expect(queue.approveRest(by, 'customer', 1)).rejects.toMatchObject({ code: 'not_yet' });
+    await expect(queue.approveRest(by, 'customer', 1, 'draft')).rejects.toMatchObject({
+      code: 'not_yet',
+    });
 
-    await queue.approve(by, (await makeItem(by, { to: 'a@x.com' })).id);
-    expect(await queue.approveRest(by, 'customer', 1)).toEqual({ approved: 1, left: 0 });
+    await queue.approve(by, (await makeItem(by, { to: 'a@x.com' })).id, 'draft');
+    expect(await queue.approveRest(by, 'customer', 1, 'draft')).toEqual({ approved: 1, left: 0 });
     expect(await statusOf(noEmail.id)).toBe('waiting');
-    await expect(queue.approveRest(by, 'investor', 1)).rejects.toMatchObject({ code: 'not_yet' });
+    await expect(queue.approveRest(by, 'investor', 1, 'draft')).rejects.toMatchObject({
+      code: 'not_yet',
+    });
 
     await setMode(by, 'first10'); // no change, so the count stays
     expect(await left('customer')).toBe(0);
@@ -293,12 +317,14 @@ describe('review modes', () => {
   it('auto approves at most what was confirmed, and records who did it', async () => {
     const by = await makeWorkspace();
     const items = [await makeItem(by, { to: 'a@x.com' }), await makeItem(by, { to: 'b@x.com' })];
-    await expect(queue.approveRest(by, 'customer', 2)).rejects.toMatchObject({
+    await expect(queue.approveRest(by, 'customer', 2, 'draft')).rejects.toMatchObject({
       code: 'wrong_mode',
     });
     await setMode(by, 'auto');
-    await expect(queue.approveRest(by, 'customer', 1)).rejects.toMatchObject({ code: 'changed' });
-    expect(await queue.approveRest(by, 'customer', 2)).toEqual({ approved: 2, left: 0 });
+    await expect(queue.approveRest(by, 'customer', 1, 'draft')).rejects.toMatchObject({
+      code: 'changed',
+    });
+    expect(await queue.approveRest(by, 'customer', 2, 'draft')).toEqual({ approved: 2, left: 0 });
     expect(await QueueItem.findById(items[0].id).lean()).toMatchObject({ approvedVia: 'auto' });
     expect(await AuditLog.findOne({ action: 'messages.bulk_approved' }).lean()).toMatchObject({
       userId: new Types.ObjectId(by.userId),

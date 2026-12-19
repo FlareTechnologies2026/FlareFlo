@@ -60,6 +60,7 @@ test('settings save, show errors, and survive a reload', async ({ page, context 
   await page.getByLabel('Workspace name').fill('Northwind');
   await page.getByLabel(/Send right away/).click();
   await page.getByRole('button', { name: 'Save settings' }).click();
+  await page.getByRole('button', { name: 'Yes, send when I approve' }).click();
   await expect(page.getByText('Settings saved.')).toBeVisible();
   await page.reload();
   await expect(page.getByLabel('Workspace name')).toHaveValue('Northwind');

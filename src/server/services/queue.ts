@@ -5,6 +5,7 @@ import {
   KINDS,
   type DraftPatch,
   type Kind,
+  type OnApprove,
   type QueueCard,
   type QueueStatus,
   type ReviewMode,
@@ -16,7 +17,8 @@ import { QueueItem, type QueueItemDoc } from '@/server/db/models/queue-item';
 import { Workspace } from '@/server/db/models/workspace';
 import { matchPerson } from '@/server/integrations/apollo';
 import { audit } from './audit';
-import { getDoNotContact, isBlocked } from './leads';
+import { getRoute, queued, startRun, type Route } from './delivery';
+import { blockedError, getDoNotContact, isBlocked } from './do-not-contact';
 
 export interface Actor {
   workspaceId: string;
@@ -37,11 +39,6 @@ function requireAdmin(by: Actor) {
 
 const alreadyHandled = () =>
   new AppError('already_handled', 'Someone already handled this message.', 409);
-const blockedError = () =>
-  new AppError(
-    'do_not_contact',
-    "This address is on your do-not-contact list, so we can't use it.",
-  );
 
 /** Moves a lead on, but only from "Message ready". A reply that came in meanwhile stays. */
 const moveLead = (workspaceId: string, leadId: unknown, status: LeadStatus) =>
@@ -67,6 +64,10 @@ function toCard(item: WithId<QueueItemDoc>, lead: WithId<LeadDoc> | undefined): 
     fit: lead?.score ?? null,
     why: lead?.why ?? '',
     emailNotFound: lead?.emailStatus === 'not_found',
+    held: item.status === 'approved_pending_delivery' && !item.onApprove,
+    viewUrl: item.viewUrl,
+    error: item.error,
+    unsure: item.unsure,
   };
 }
 
@@ -227,11 +228,26 @@ async function whyNot(workspaceId: string, itemId: string) {
   return new AppError('empty_message', 'Write a subject and a message first.');
 }
 
+/** What applies to every message of one approval. Read once. */
+async function prepare({ workspaceId }: Actor, expected: OnApprove) {
+  const [route, doNotContact] = await Promise.all([
+    getRoute(workspaceId, expected),
+    getDoNotContact(workspaceId),
+  ]);
+  await startRun(workspaceId, route);
+  return { route, doNotContact };
+}
+
 /**
  * Approves one message. The status check is part of the update, so a double click approves once.
- * Phase 5 picks up `approved_pending_delivery` and hands it to Gmail.
+ * The worker then hands it to Gmail, or it waits on hold if Gmail isn't connected.
  */
-async function approveItem(by: Actor, itemId: string, via: ApprovedVia, doNotContact: string[]) {
+async function approveItem(
+  by: Actor,
+  itemId: string,
+  via: ApprovedVia,
+  { route, doNotContact }: { route: Route; doNotContact: string[] },
+) {
   const { workspaceId, userId } = by;
   const waiting = { _id: itemId, workspaceId, status: 'waiting' as const };
   const approval = { approvedBy: userId, approvedAt: new Date(), approvedVia: via };
@@ -243,7 +259,7 @@ async function approveItem(by: Actor, itemId: string, via: ApprovedVia, doNotCon
   const item = draft?.to
     ? await QueueItem.findOneAndUpdate(
         { ...waiting, to: draft.to, subject: /\S/, body: /\S/ },
-        { ...approval, status: 'approved_pending_delivery' },
+        { ...approval, ...queued(route) },
         { returnDocument: 'after' },
       )
     : await QueueItem.findOneAndUpdate(
@@ -258,19 +274,27 @@ async function approveItem(by: Actor, itemId: string, via: ApprovedVia, doNotCon
   return item.status as QueueStatus;
 }
 
-export async function approve(by: Actor, itemId: string) {
+/** `expected` is what the button said would happen: a draft, or a send. */
+export async function approve(by: Actor, itemId: string, expected: OnApprove) {
   requireAdmin(by);
-  const status = await approveItem(by, itemId, 'single', await getDoNotContact(by.workspaceId));
+  const context = await prepare(by, expected);
+  const status = await approveItem(by, itemId, 'single', context);
   await audit(by, 'message.approved', { itemId, status });
-  return { status };
+  return { status, held: !context.route };
 }
 
-async function approveAll(by: Actor, itemIds: string[], via: ApprovedVia, kind: Kind) {
-  const doNotContact = await getDoNotContact(by.workspaceId);
+async function approveAll(
+  by: Actor,
+  itemIds: string[],
+  via: ApprovedVia,
+  kind: Kind,
+  expected: OnApprove,
+) {
+  const context = await prepare(by, expected);
   const approved: string[] = [];
   for (const id of itemIds) {
     try {
-      await approveItem(by, id, via, doNotContact);
+      await approveItem(by, id, via, context);
       approved.push(id);
     } catch (error) {
       if (!(error instanceof AppError)) throw error; // one message that can't go doesn't stop the rest
@@ -288,16 +312,16 @@ async function approveAll(by: Actor, itemIds: string[], via: ApprovedVia, kind: 
 }
 
 /** Approves the messages an admin ticked. */
-export async function approveMany(by: Actor, kind: Kind, itemIds: string[]) {
+export async function approveMany(by: Actor, kind: Kind, itemIds: string[], expected: OnApprove) {
   requireAdmin(by);
-  return approveAll(by, [...new Set(itemIds)], 'selected', kind);
+  return approveAll(by, [...new Set(itemIds)], 'selected', kind, expected);
 }
 
 /**
  * Approves every waiting message that has an email. Only in "first10" mode after 10 approvals, or in
- * "auto" mode. `expected` is the number the user said yes to: we never approve more than that.
+ * "auto" mode. `count` is the number the user said yes to: we never approve more than that.
  */
-export async function approveRest(by: Actor, kind: Kind, expected: number) {
+export async function approveRest(by: Actor, kind: Kind, count: number, expected: OnApprove) {
   requireAdmin(by);
   const { workspaceId } = by;
   const workspace = await Workspace.findById(workspaceId, 'settings approvalCounts')
@@ -314,7 +338,7 @@ export async function approveRest(by: Actor, kind: Kind, expected: number) {
     { workspaceId, kind, status: 'waiting', to: { $ne: '' } },
     '_id',
   ).lean();
-  if (items.length > expected) {
+  if (items.length > count) {
     throw new AppError(
       'changed',
       'More messages came in. Check the number and confirm again.',
@@ -326,14 +350,15 @@ export async function approveRest(by: Actor, kind: Kind, expected: number) {
     items.map((item) => String(item._id)),
     mode,
     kind,
+    expected,
   );
 }
 
-/** Drops the message. The person goes back to "New", so you can write to them again later. */
+/** Drops a waiting or failed message. The person goes back to "New", so you can write to them again later. */
 export async function skip(by: Actor, itemId: string) {
   const { workspaceId } = by;
   const item = await QueueItem.findOneAndUpdate(
-    { _id: itemId, workspaceId, status: 'waiting' },
+    { _id: itemId, workspaceId, status: { $in: ['waiting', 'failed'] } },
     { status: 'skipped' },
   );
   if (!item) throw await whyNot(workspaceId, itemId);

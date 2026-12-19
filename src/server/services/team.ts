@@ -6,6 +6,7 @@ import { Membership } from '@/server/db/models/membership';
 import { User } from '@/server/db/models/user';
 import { Workspace } from '@/server/db/models/workspace';
 import { audit } from './audit';
+import { disconnectGmail } from './mailboxes';
 import type { SessionUser } from './workspaces';
 
 const INVITE_DAYS = 7;
@@ -132,5 +133,6 @@ export async function removeMember(by: Actor, userId: string) {
     role: { $ne: 'owner' },
   });
   if (!removed) throw new NotFound("That person isn't on your team, or they own the workspace.");
+  await disconnectGmail(by, userId); // their mailbox leaves with them
   await audit(by, 'member.removed', { memberId: userId, role: removed.role });
 }

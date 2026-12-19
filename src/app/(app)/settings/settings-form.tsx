@@ -2,6 +2,7 @@
 
 import { useState, useTransition } from 'react';
 import { toast } from 'sonner';
+import { useConfirm } from '@/components/confirm-provider';
 import { Field } from '@/components/field';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -13,16 +14,29 @@ import { saveSettings } from './actions';
 
 const ON_APPROVE = [
   ['draft', 'Save to Gmail drafts', 'You send it from Gmail yourself.'],
-  ['send', 'Send right away', 'It goes out from your Gmail the moment you approve.'],
+  [
+    'send',
+    'Send right away',
+    'It goes out from your Gmail after you approve, one every 20 to 60 seconds.',
+  ],
 ] as const;
 
 export function SettingsForm({ initial }: { initial: SettingsInput }) {
+  const confirm = useConfirm();
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [pending, startTransition] = useTransition();
 
-  function onSubmit(event: React.FormEvent<HTMLFormElement>) {
+  async function onSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const input = Object.fromEntries(new FormData(event.currentTarget));
+    if (input.onApprove === 'send' && initial.onApprove !== 'send') {
+      const ok = await confirm({
+        title: 'Send emails right away?',
+        text: 'From now on, approving an email sends it from your Gmail. You can’t take it back after that. Emails you approved before stay drafts.',
+        confirmLabel: 'Yes, send when I approve',
+      });
+      if (!ok) return;
+    }
     startTransition(async () => {
       const result = await saveSettings(input);
       setErrors(result.ok ? {} : (result.fieldErrors ?? {}));

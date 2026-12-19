@@ -127,7 +127,7 @@ test('write 20 messages, edit, find an email, skip and approve', async ({ page, 
   await page.getByRole('checkbox', { name: /Person6 / }).click();
   await page.getByRole('button', { name: 'Approve selected' }).click();
   await page.getByRole('dialog').getByRole('button', { name: 'Approve' }).click();
-  await expect(page.getByText('2 messages approved.')).toBeVisible();
+  await expect(page.getByText('2 of 2 approved.')).toBeVisible();
   await expect(page.getByRole('link', { name: 'Approve 15 waiting' })).toBeVisible();
 
   await page.getByRole('link', { name: 'Show done (5)' }).click();
@@ -152,7 +152,7 @@ test('skip review asks once after writing, then approves everyone with an email'
   await write(page, 2);
   await expect(page.getByRole('dialog')).toContainText('Skip review is on. Save 2 drafts?');
   await page.getByRole('dialog').getByRole('button', { name: 'Approve all' }).click();
-  await expect(page.getByText('2 messages approved.')).toBeVisible();
+  await expect(page.getByText('2 of 2 approved.')).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Nothing waiting' })).toBeVisible();
   expect(
     await db().collection('auditlogs').findOne({ workspaceId, action: 'messages.bulk_approved' }),

@@ -12,6 +12,15 @@ export type AuditAction =
   | 'message.approved'
   | 'message.skipped'
   | 'messages.bulk_approved'
+  | 'messages.released'
+  | 'message.retried'
+  | 'message.drafted'
+  | 'message.sent'
+  | 'sending.paused'
+  | 'sending.resumed'
+  | 'mailbox.changed'
+  | 'do_not_contact.added'
+  | 'do_not_contact.removed'
   | 'review_mode.changed';
 
 /** Never put secrets or message bodies in `details`. */

@@ -4,6 +4,10 @@ import { emailAddress } from './leads';
 export const KINDS = ['customer', 'investor'] as const;
 export type Kind = (typeof KINDS)[number];
 
+/** What happens to an approved email: it becomes a Gmail draft, or it is sent. */
+export const ON_APPROVE = ['draft', 'send'] as const;
+export type OnApprove = (typeof ON_APPROVE)[number];
+
 export const REVIEW_MODES = ['review', 'first10', 'auto'] as const;
 export type ReviewMode = (typeof REVIEW_MODES)[number];
 
@@ -21,7 +25,7 @@ export const NOTE_LIMIT = 300;
 
 export const QUEUE_STATUSES = [
   'waiting',
-  'approved_pending_delivery', // approved; Phase 5 hands it to Gmail
+  'approved_pending_delivery', // approved; the worker hands it to Gmail
   'sending',
   'sent',
   'drafted',
@@ -33,7 +37,7 @@ export type QueueStatus = (typeof QUEUE_STATUSES)[number];
 
 export const QUEUE_STATUS_LABEL: Record<QueueStatus, string> = {
   waiting: 'Waiting',
-  approved_pending_delivery: 'Approved, waiting for Gmail',
+  approved_pending_delivery: 'On its way to Gmail',
   sending: 'Sending',
   sent: 'Sent from Gmail',
   drafted: 'Saved to Gmail drafts',
@@ -78,4 +82,10 @@ export interface QueueCard extends Draft {
   why: string;
   /** Apollo was asked before and had no email. */
   emailNotFound: boolean;
+  /** Approved, but on hold until Gmail is connected and the founder says go. */
+  held: boolean;
+  viewUrl: string;
+  error: string;
+  /** It may have gone out. Ask the founder to check Gmail before trying again. */
+  unsure: boolean;
 }

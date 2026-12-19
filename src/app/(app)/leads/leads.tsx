@@ -125,7 +125,9 @@ export function Leads({ list, filter, chips, batch }: LeadsProps) {
     following.current = result.data.batchId;
     setSelected(new Set());
     if (result.data.skipped) {
-      toast.info(`Left out ${result.data.skipped} who already have a message.`);
+      toast.info(
+        `Left out ${result.data.skipped} who already have a message or are on your do-not-contact list.`,
+      );
     }
     router.refresh();
   }

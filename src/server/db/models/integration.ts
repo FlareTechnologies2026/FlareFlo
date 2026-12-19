@@ -19,6 +19,12 @@ integrationSchema.index(
   { unique: true, partialFilterExpression: { provider: 'apollo' }, name: 'one_apollo' },
 );
 
+// Gmail is connected per person.
+integrationSchema.index(
+  { workspaceId: 1, userId: 1 },
+  { unique: true, partialFilterExpression: { provider: 'gmail' }, name: 'one_gmail_per_person' },
+);
+
 export type IntegrationDoc = InferSchemaType<typeof integrationSchema>;
 export const Integration =
   (models.Integration as Model<IntegrationDoc>) ?? model('Integration', integrationSchema);

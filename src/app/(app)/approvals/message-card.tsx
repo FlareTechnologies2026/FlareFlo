@@ -16,8 +16,9 @@ import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
 import { SAVE_STATUS_TEXT, useAutosave } from '@/components/use-autosave';
 import { useFailureToast } from '@/components/use-failure-toast';
-import { NOTE_LIMIT, recipient, type Draft, type QueueCard } from '@/lib/queue';
+import { NOTE_LIMIT, recipient, type Draft, type OnApprove, type QueueCard } from '@/lib/queue';
 import { approveMessage, findEmail, saveDraft, skipMessage } from './actions';
+import { followDelivery } from './follow-delivery';
 
 const initials = (name: string) =>
   name
@@ -35,14 +36,23 @@ const linkedinSearch = ({ name, company }: QueueCard) =>
 
 interface MessageCardProps {
   card: QueueCard;
-  sending: boolean;
+  onApprove: OnApprove;
+  /** True when the email reaches Gmail within seconds, so it's worth waiting for. */
+  quick: boolean;
   /** Members can write, edit and skip, but not approve. */
   canApprove: boolean;
   selected: boolean;
   onSelect: (on: boolean) => void;
 }
 
-export function MessageCard({ card, sending, canApprove, selected, onSelect }: MessageCardProps) {
+export function MessageCard({
+  card,
+  onApprove,
+  quick,
+  canApprove,
+  selected,
+  onSelect,
+}: MessageCardProps) {
   const router = useRouter();
   const confirm = useConfirm();
   const showFailure = useFailureToast();
@@ -128,14 +138,18 @@ export function MessageCard({ card, sending, canApprove, selected, onSelect }: M
       router.refresh();
       return;
     }
-    const result = await approveMessage(id).catch(() => null);
+    const result = await approveMessage(id, onApprove).catch(() => null);
     if (!result?.ok) {
       setBusy(null);
       showFailure(result);
     } else if (result.data.status === 'approved_linkedin') {
       toast.success('Approved. Copy the LinkedIn note to send it.');
-    } else {
+    } else if (result.data.held) {
       toast.success('Approved. It waits here until Gmail is connected. Nothing was sent.');
+    } else if (quick) {
+      void followDelivery(id, name, () => router.refresh());
+    } else {
+      toast.success('Approved. It goes out in its turn. See the top of this page.');
     }
     router.refresh();
   }
@@ -158,7 +172,7 @@ export function MessageCard({ card, sending, canApprove, selected, onSelect }: M
     ? 'Add an email to approve'
     : !draft.to.trim()
       ? 'Approve (LinkedIn only)'
-      : sending
+      : onApprove === 'send'
         ? 'Approve and send'
         : 'Approve and save to Gmail';
 

@@ -1,10 +1,30 @@
 import type { Agenda } from 'agenda';
+import { deliverDue } from '@/server/services/delivery';
 import { failScoring, scoreLeads } from '@/server/services/scoring';
 import { failWriting, writeMessages } from '@/server/services/writing';
 import { defineJob } from './agenda';
+
+const DELIVER_EVERY = '3 seconds';
+let delivering: Promise<void> | undefined;
+
+/** Lets an email that is on its way to Gmail finish, so we know whether it got there. */
+export const finishDelivery = async () => delivering;
 
 /** Called by the worker only. The web process just adds jobs. */
 export function registerJobs(agenda: Agenda) {
   defineJob(agenda, 'score-leads', scoreLeads, failScoring);
   defineJob(agenda, 'write-messages', writeMessages, failWriting);
+  // One job looks after all email, so nothing is lost when a worker stops. A failed run is logged,
+  // and the next one starts on time.
+  agenda.define('deliver-messages', () => {
+    delivering = deliverDue().catch((error: unknown) =>
+      console.error('Delivery run failed', error),
+    );
+    return delivering;
+  });
+}
+
+/** Jobs that run on a timer. Starting two workers still gives one of each. */
+export async function scheduleJobs(agenda: Agenda) {
+  await agenda.every(DELIVER_EVERY, 'deliver-messages');
 }

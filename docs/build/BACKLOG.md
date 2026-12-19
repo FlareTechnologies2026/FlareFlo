@@ -3,10 +3,11 @@
 Things found while building that belong to a later phase.
 
 - **Workspace switcher.** The data model allows several workspaces per person, but there is no way to switch. Someone who already has a workspace and accepts an invite lands in the new one and can't get back to the old one.
-- **Phase 5: manual "do not contact" button.** Spotting "unsubscribe" replies needs `gmail.readonly`, which is only asked for when reply tracking is on. Until then the founder needs to mark people by hand.
-- **Phase 5: Gmail test users reconnect weekly.** While the Google app is in "Testing", refresh tokens for Gmail scopes expire after 7 days. Handle `NeedsReauth` well.
 - **Transfer ownership** of a workspace.
 - **Phase 6: "already a customer" check.** Excluded companies are matched by name only, because Apollo's search doesn't return website addresses.
 - **Editable voice.** Let a workspace change the message template (`server/ai/prompts/customerMessage.ts`) in Settings.
-- **Phase 5: deliver approved messages.** Items wait as `approved_pending_delivery`. Phase 5 also has to pick up the ones approved before Gmail was connected, and ask before it sends old ones.
-- **Phase 5: one open tab can approve another tab's edit.** Approving uses the saved text. If two people edit the same message at once, the last save wins.
+- **One open tab can approve another tab's edit.** Approving uses the saved text. If two people edit the same message at once, the last save wins.
+- **Phase 9: PM2 stop time.** On a deploy, the worker waits up to 35 seconds for an email that is on its way. Set PM2's `kill_timeout` to at least 40000, or that email shows as "check Gmail first".
+- **Phase 9: Google verification.** Connecting Gmail needs `gmail.compose`, which Google now lists as restricted. Verification and a security assessment are needed before anyone outside the test list can connect. Start early, it takes weeks.
+- **Several Google accounts in one browser.** "Open in Gmail" opens the first signed-in account (`/mail/u/0/`), as the brief says. If FlareFlo uses another one, the link shows the wrong mailbox.
+- **Edit a failed message.** A failed message can be retried or skipped, not edited. Skip it and write again to change the address.
