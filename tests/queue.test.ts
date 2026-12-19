@@ -248,16 +248,20 @@ describe('review modes', () => {
   const setMode = (by: queue.Actor, mode: ReviewMode, kind: Kind = 'customer') =>
     queue.setReviewMode(by, kind, mode);
 
-  it('members cannot change modes or approve in bulk', async () => {
+  it('members cannot change modes or approve, but can edit and skip', async () => {
     const by = await makeWorkspace();
     const member: queue.Actor = { ...by, role: 'member' };
     const { id } = await makeItem(by, { to: 'a@x.com' });
     await setMode(by, 'auto');
     const forbidden = { status: 403 };
     await expect(setMode(member, 'review')).rejects.toMatchObject(forbidden);
+    await expect(queue.approve(member, id)).rejects.toMatchObject(forbidden);
     await expect(queue.approveMany(member, 'customer', [id])).rejects.toMatchObject(forbidden);
     await expect(queue.approveRest(member, 'customer', 1)).rejects.toMatchObject(forbidden);
     expect(await statusOf(id)).toBe('waiting');
+    await queue.updateDraft(member, id, { subject: 'Better' });
+    await queue.skip(member, id);
+    expect(await statusOf(id)).toBe('skipped');
   });
 
   it('first10 unlocks after 10 approvals of that kind, and counts again after a change', async () => {

@@ -259,6 +259,7 @@ async function approveItem(by: Actor, itemId: string, via: ApprovedVia, doNotCon
 }
 
 export async function approve(by: Actor, itemId: string) {
+  requireAdmin(by);
   const status = await approveItem(by, itemId, 'single', await getDoNotContact(by.workspaceId));
   await audit(by, 'message.approved', { itemId, status });
   return { status };

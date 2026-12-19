@@ -188,7 +188,7 @@ export function Approvals({ queue, showDone, justWritten, isAdmin, sending }: Ap
         </fieldset>
       </Card>
 
-      {waiting > 0 && mode !== 'review' && (
+      {isAdmin && waiting > 0 && mode !== 'review' && (
         <div className="bg-soft mb-4 flex flex-wrap items-center justify-between gap-3 rounded-lg px-5 py-3.5">
           <p>
             {mode === 'auto' ? (
@@ -211,7 +211,7 @@ export function Approvals({ queue, showDone, justWritten, isAdmin, sending }: Ap
               </>
             )}
           </p>
-          {isAdmin && withEmail > 0 && (mode === 'auto' || !leftToReview) && (
+          {withEmail > 0 && (mode === 'auto' || !leftToReview) && (
             <Button size="sm" onClick={approveRest} disabled={busy}>
               Approve all {withEmail}
             </Button>
@@ -255,7 +255,8 @@ export function Approvals({ queue, showDone, justWritten, isAdmin, sending }: Ap
                 key={card.id}
                 card={card}
                 sending={sending}
-                selected={isAdmin ? ticked.has(card.id) : undefined}
+                canApprove={isAdmin}
+                selected={ticked.has(card.id)}
                 onSelect={(on) => tick(card.id, on)}
               />
             ))}

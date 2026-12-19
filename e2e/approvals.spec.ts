@@ -158,3 +158,19 @@ test('skip review asks once after writing, then approves everyone with an email'
     await db().collection('auditlogs').findOne({ workspaceId, action: 'messages.bulk_approved' }),
   ).toMatchObject({ details: { via: 'auto', count: 2 } });
 });
+
+test('a member can edit and skip, but sees no way to approve', async ({ page, context }) => {
+  const { workspaceId } = await setUp(page, context, 1);
+  await write(page, 1);
+  await db()
+    .collection('memberships')
+    .updateOne({ workspaceId }, { $set: { role: 'member' } });
+  await page.reload();
+  await expect(card(page, 1).getByText('Your founder or an admin approves this.')).toBeVisible();
+  await expect(page.getByRole('button', { name: /Approve/ })).toHaveCount(0);
+  await expect(page.getByRole('checkbox')).toHaveCount(0);
+  await card(page, 1).getByLabel('Subject').fill('Better');
+  await expect(card(page, 1).getByText('Saved', { exact: true })).toBeVisible();
+  await card(page, 1).getByRole('button', { name: 'Skip' }).click();
+  await expect(page.getByRole('heading', { name: 'Nothing waiting' })).toBeVisible();
+});

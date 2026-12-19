@@ -36,12 +36,13 @@ const linkedinSearch = ({ name, company }: QueueCard) =>
 interface MessageCardProps {
   card: QueueCard;
   sending: boolean;
-  /** Undefined for members, who can't approve in bulk. */
-  selected: boolean | undefined;
+  /** Members can write, edit and skip, but not approve. */
+  canApprove: boolean;
+  selected: boolean;
   onSelect: (on: boolean) => void;
 }
 
-export function MessageCard({ card, sending, selected, onSelect }: MessageCardProps) {
+export function MessageCard({ card, sending, canApprove, selected, onSelect }: MessageCardProps) {
   const router = useRouter();
   const confirm = useConfirm();
   const showFailure = useFailureToast();
@@ -165,7 +166,7 @@ export function MessageCard({ card, sending, selected, onSelect }: MessageCardPr
     <Card role="article" aria-label={`Message to ${name}`} className="gap-5 p-5 shadow-none">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="flex min-w-0 items-center gap-3">
-          {selected !== undefined && (
+          {canApprove && (
             <Checkbox
               aria-label={`Select message to ${name}`}
               checked={selected}
@@ -294,10 +295,14 @@ export function MessageCard({ card, sending, selected, onSelect }: MessageCardPr
         <Button variant="outline" onClick={skip} disabled={busy !== null}>
           Skip
         </Button>
-        <Button onClick={approve} disabled={busy !== null || needsEmail}>
-          {busy === 'approve' && <LoaderCircle aria-hidden="true" className="animate-spin" />}
-          {approveLabel}
-        </Button>
+        {canApprove ? (
+          <Button onClick={approve} disabled={busy !== null || needsEmail}>
+            {busy === 'approve' && <LoaderCircle aria-hidden="true" className="animate-spin" />}
+            {approveLabel}
+          </Button>
+        ) : (
+          <p className="text-muted-foreground text-sm">Your founder or an admin approves this.</p>
+        )}
       </div>
     </Card>
   );

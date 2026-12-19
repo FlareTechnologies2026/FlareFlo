@@ -91,7 +91,7 @@ Tests need no setup. They download and run a throwaway MongoDB. For browser test
 - **No double messages:** a lead is claimed by one writing job, and unique indexes allow one message per person per job and one waiting message per person.
 - **Credits:** Apollo can charge 1 credit for a person it knows but has no email for. So the question says "No charge if Apollo can't find anything about them", which is a little different from the brief. `ApolloUsage` records what Apollo's price list says each lookup costs. Two clicks on "Find email" ask Apollo once.
 - **LinkedIn link:** Apollo gives it only with the email lookup. Until then the card links to a LinkedIn search for the person.
-- **Members can approve one message at a time.** The brief only limits bulk approval and review modes to owners and admins. This matters more once approving sends email, so decide before Phase 5.
+- **Only owners and admins can approve**, one message or many. The founder decided this after Phase 4, because approving will send email. Members can still write, edit, find emails and skip.
 - **The "first 10" count** includes every approval since the mode last changed, also ones approved with "Approve selected". Picking the mode you already have doesn't reset it.
 - **Approving the rest** sends along the number the user said yes to. If more messages arrived meanwhile, nothing is approved and the page asks again.
 - **Skipping** puts the person back to "New", so you can write to them again.
