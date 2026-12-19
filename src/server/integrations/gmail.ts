@@ -219,3 +219,52 @@ export async function sendMessage(box: Mailbox, email: Email): Promise<Delivered
   if (!sent.success) throw unknownOutcome();
   return { ...sent.data, viewUrl: threadUrl(sent.data.threadId) };
 }
+
+// ---------- Reading conversations FlareFlo started ----------
+
+export interface ThreadMessage {
+  id: string;
+  labelIds: string[];
+  snippet: string;
+  /** Milliseconds since 1970. */
+  receivedAt: number;
+  headers: { name: string; value: string }[];
+}
+
+const threadSchema = z.object({
+  messages: z
+    .array(
+      z
+        .object({
+          id: z.string(),
+          labelIds: z.array(z.string()).default([]),
+          snippet: z.string().default(''),
+          internalDate: z.coerce.number(),
+          payload: z
+            .object({
+              headers: z.array(z.object({ name: z.string(), value: z.string() })).default([]),
+            })
+            .default({ headers: [] }),
+        })
+        .transform(({ internalDate, payload, ...message }): ThreadMessage => ({
+          ...message,
+          receivedAt: internalDate,
+          headers: payload.headers,
+        })),
+    )
+    .default([]),
+});
+
+/** One conversation: who wrote, when, and the first lines. Not the full text. */
+export async function getThread(box: Mailbox, threadId: string) {
+  const query = new URLSearchParams([
+    ['format', 'metadata'],
+    ['metadataHeaders', 'From'],
+    ['metadataHeaders', 'Subject'],
+  ]);
+  const thread = threadSchema.safeParse(
+    await gmailRequest(box, `/threads/${encodeURIComponent(threadId)}?${query}`),
+  );
+  if (!thread.success) throw noAnswer();
+  return thread.data.messages;
+}

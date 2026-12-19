@@ -32,6 +32,7 @@ const leadSchema = new Schema(
     scoreFailed: { type: Boolean, default: false },
     /** Set while Claude writes to this lead, so two jobs can't both do it. */
     writingBatchId: { type: Schema.Types.ObjectId, ref: 'WriteBatch', default: null },
+    crmRecordId: String,
     status: { type: String, enum: LEAD_STATUSES, default: 'new', required: true },
   },
   { timestamps: true },

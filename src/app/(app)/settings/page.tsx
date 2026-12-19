@@ -15,6 +15,7 @@ import { DoNotContact } from './do-not-contact';
 import { GmailTool } from './gmail-tool';
 import { SettingsForm } from './settings-form';
 import { Team } from './team';
+import { ZohoTool } from './zoho-tool';
 
 export const metadata: Metadata = { title: 'Settings' };
 
@@ -29,7 +30,9 @@ export default async function SettingsPage() {
     getMailboxes(workspace.id),
     canManage ? listBlocked(workspace.id) : null,
   ]);
-  const { senderName, bookingUrl, onApprove, dailySendCap, emailFooter } = workspace.settings;
+  const { senderName, bookingUrl, onApprove, dailySendCap, emailFooter, autoSaveToZoho } =
+    workspace.settings;
+  const statusOf = (id: string) => tools.find((tool) => tool.id === id)?.status ?? 'missing';
 
   return (
     <>
@@ -64,16 +67,14 @@ export default async function SettingsPage() {
             )}
           </CardContent>
         </Card>
-        <ConnectedTools
-          apollo={tools.find((tool) => tool.id === 'apollo')?.status ?? 'missing'}
-          canManage={canManage}
-        >
+        <ConnectedTools apollo={statusOf('apollo')} canManage={canManage}>
           <GmailTool
             mailboxes={mailboxes}
             senderId={sender?.userId ?? null}
             userId={user.id}
             canManage={canManage}
           />
+          <ZohoTool status={statusOf('zoho')} autoSave={autoSaveToZoho} canManage={canManage} />
         </ConnectedTools>
         {blocked && <DoNotContact initial={blocked} />}
         <Team members={members} invites={invites} canManage={canManage} currentUserId={user.id} />

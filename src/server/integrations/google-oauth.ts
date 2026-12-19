@@ -6,6 +6,9 @@ const TIMEOUT_MS = 20_000;
 
 export const GMAIL_COMPOSE = 'https://www.googleapis.com/auth/gmail.compose';
 
+/** Asked for only when someone turns on reply tracking. */
+export const GMAIL_READ = 'https://www.googleapis.com/auth/gmail.readonly';
+
 /** In tests, one stand-in server plays all of Google. */
 export const googleUrl = (host: string, path: string) =>
   `${getEnv().GOOGLE_BASE_URL ?? `https://${host}`}${path}`;

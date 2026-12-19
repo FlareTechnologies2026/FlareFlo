@@ -132,3 +132,35 @@ Tests need no setup. They download and run a throwaway MongoDB. For browser test
 **Env vars added:** `GOOGLE_BASE_URL` (tests only).
 
 **Not tested yet:** the real Gmail API. Tests use a stand-in built from Google's docs. Connect your own Gmail, approve one message as a draft, and check To, Subject and text before you turn on sending.
+
+## Phase 6: Replies and Zoho
+
+**Built:** reply tracking, tags, the Replies page, connecting Zoho CRM, saving people there, and the automatic option.
+
+**Google Cloud setup:** OAuth consent screen > Data access: add `https://www.googleapis.com/auth/gmail.readonly`. It is restricted, like `gmail.compose`.
+
+**Zoho setup**
+1. In the Zoho API console (`api-console.zoho.in`), add a **Server-based Application**.
+2. Set the redirect URI to `<APP_URL>/api/integrations/zoho/callback`.
+3. Put the client id and secret in `ZOHO_CLIENT_ID` and `ZOHO_CLIENT_SECRET`.
+4. To let customers outside India connect, turn on the other data centres in the app's settings, and use the same secret for all of them.
+
+**Docs, checked on 19 December 2026**
+- **Gmail:** reading a conversation costs 40 units, and a person has 6,000 a minute. A check reads at most 600 conversations, slowly after the first 60.
+- **Zoho:** we use CRM API v8. Searching needs the extra scope `ZohoSearch.securesearch.READ`. Zoho can answer 200 with an error inside. New leads show up in its search only after a while, so we also remember who we saved.
+- **Not documented by Zoho:** the web address of a record. We use `https://crm.zoho.in/crm/tab/Leads/<id>`. Check this link with a real account.
+
+**Decisions**
+- **Reading permission.** Google has no smaller permission for this, so the page says that Google will ask to read email. The code only opens conversations that FlareFlo started, and stores at most 500 characters of each reply.
+- **Drafts count too.** Drafts are the default, so we also watch those conversations. When the founder sends the draft from Gmail, the message changes to sent and the lead to contacted.
+- **How often.** Every 15 minutes for emails of the last 3 days, every 2 hours up to 14 days, and twice a day up to 60 days. "Check for replies" looks at everything.
+- **Their words only.** We cut off our own quoted email before tagging. Otherwise a footer with "unsubscribe" would block people who say yes.
+- **Asking to stop** blocks both the address that answered and the one we wrote to. Taking an address off the list in Settings makes the lead "replied" again.
+- **Not counted as replies:** bounces, spam, drafts and the founder's own messages.
+- **Zoho never gets a double.** We search by email first, use the record Zoho names as a duplicate, and block double clicks. Zoho automations are not started, so Zoho can't email people by itself.
+- **Who can do what.** Owners and admins connect Zoho and turn on tracking. Everyone on the team can check, tag and save to Zoho.
+- **A colleague who answers** is saved in Zoho as themselves, not under the name of the person we wrote to.
+
+**Env vars added:** `ZOHO_CLIENT_ID`, `ZOHO_CLIENT_SECRET`, `ZOHO_BASE_URL` (tests only).
+
+**Not tested yet:** real Gmail replies, real Zoho (India) and real tagging by Claude. Tests use stand-ins built from the docs.

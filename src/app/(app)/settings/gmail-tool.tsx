@@ -8,7 +8,7 @@ import { NativeSelect } from '@/components/native-select';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import type { MailboxInfo } from '@/server/services/mailboxes';
-import { disconnectMyGmail, setMailbox } from './actions';
+import { disconnectMyGmail, setMailbox, stopReplyTracking } from './actions';
 
 interface GmailToolProps {
   mailboxes: MailboxInfo[];
@@ -42,6 +42,14 @@ export function GmailTool({ mailboxes, senderId, userId, canManage }: GmailToolP
           "Gmail is disconnected here, but Google didn't confirm. Remove FlareFlo at myaccount.google.com/connections too.",
         );
       }
+    });
+  }
+
+  function stopReading() {
+    startTransition(async () => {
+      const result = await stopReplyTracking();
+      if (result.ok) toast.success('Reply tracking is off. Sending still works.');
+      else toast.error(result.message);
     });
   }
 
@@ -85,6 +93,19 @@ export function GmailTool({ mailboxes, senderId, userId, canManage }: GmailToolP
         <p className="text-muted-foreground text-sm">
           While FlareFlo is in testing, your Google account must be on our test list, and Google
           asks you to reconnect every 7 days.
+        </p>
+      )}
+      {mine?.tracking && (
+        <p className="text-muted-foreground text-sm">
+          Reply tracking is on.{' '}
+          <Button
+            variant="link"
+            className="text-ink h-auto p-0 underline"
+            disabled={pending}
+            onClick={stopReading}
+          >
+            Turn it off
+          </Button>
         </p>
       )}
       {canManage && mailboxes.length > 1 && (

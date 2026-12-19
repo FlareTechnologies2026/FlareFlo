@@ -9,8 +9,9 @@ import { settingsSchema } from '@/lib/settings-schema';
 import { runAction } from '@/server/action-result';
 import { requireRole, requireWorkspace } from '@/server/auth/context';
 import { connectApollo, disconnectApollo } from '@/server/services/integrations';
+import { disconnectZoho, setAutoSave } from '@/server/services/crm';
 import { addFromText, listBlocked, removeEntry } from '@/server/services/do-not-contact';
-import { chooseMailbox, disconnectGmail } from '@/server/services/mailboxes';
+import { chooseMailbox, disconnectGmail, stopTracking } from '@/server/services/mailboxes';
 import * as team from '@/server/services/team';
 import { updateSettings } from '@/server/services/workspaces';
 
@@ -93,6 +94,30 @@ export async function disconnectMyGmail() {
     const result = await disconnectGmail({ userId: user.id, workspaceId: workspace.id });
     revalidatePath('/', 'layout');
     return result;
+  });
+}
+
+/** Your own mailbox only, like disconnecting. */
+export async function stopReplyTracking() {
+  return runAction(async () => {
+    const { user, workspace } = await requireWorkspace();
+    await stopTracking({ userId: user.id, workspaceId: workspace.id });
+    revalidatePath('/settings');
+  });
+}
+
+export async function disconnectZohoCrm() {
+  return runAction(async () => {
+    const result = await disconnectZoho(await requireAdmin());
+    revalidatePath('/', 'layout');
+    return result;
+  });
+}
+
+export async function setZohoAutoSave(on: unknown) {
+  return runAction(async () => {
+    await setAutoSave(await requireAdmin(), z.boolean().parse(on));
+    revalidatePath('/settings');
   });
 }
 

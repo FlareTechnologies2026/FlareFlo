@@ -11,6 +11,8 @@ const settingsSchema = new Schema(
     dailySendCap: { type: Number, default: 50, required: true },
     emailFooter: { type: String, default: '' },
     /** Whose Gmail sends. The owner's when empty. */
+    /** Add people who reply with interest to Zoho CRM without asking. */
+    autoSaveToZoho: { type: Boolean, default: false },
     mailboxUserId: { type: Schema.Types.ObjectId, ref: 'User' },
   },
   { _id: false },
@@ -30,6 +32,16 @@ const deliverySchema = new Schema(
   { _id: false },
 );
 
+const replyCheckSchema = new Schema(
+  {
+    /** Set by "Check now" until the check is done. */
+    requestedAt: { type: Date, default: null },
+    checkedAt: { type: Date, default: null },
+    error: { type: String, default: '' },
+  },
+  { _id: false },
+);
+
 const workspaceSchema = new Schema(
   {
     name: { type: String, required: true },
@@ -39,6 +51,7 @@ const workspaceSchema = new Schema(
     /** Approvals per kind since its review mode last changed. */
     approvalCounts: { type: countsSchema, default: () => ({}) },
     delivery: { type: deliverySchema, default: () => ({}) },
+    replyCheck: { type: replyCheckSchema, default: () => ({}) },
     settings: { type: settingsSchema, default: () => ({}), required: true },
   },
   { timestamps: true },

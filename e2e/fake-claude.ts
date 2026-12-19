@@ -15,6 +15,13 @@ const FITS = ['hot', 'warm', 'cold'];
 /** The answer depends on which of our prompts was sent. */
 function answerTo(prompt: string): object {
   const ids = [...prompt.matchAll(/"id":"([a-f\d]{24})"/g)].map(([, id]) => id);
+  if (prompt.includes('"tags"')) {
+    return {
+      tags: [...prompt.matchAll(/"id":"([a-f\d]{24})"[^}]*"text":"([^"]*)"/g)].map(
+        ([, id, text]) => ({ id, tag: text.includes('interested') ? 'interested' : 'not now' }),
+      ),
+    };
+  }
   if (prompt.includes('"scores"')) {
     return {
       scores: ids.map((id, i) => ({

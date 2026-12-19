@@ -76,6 +76,7 @@ export async function resolveWorkspace(user: SessionUser) {
         investorReviewMode,
         dailySendCap: workspace.settings.dailySendCap,
         emailFooter: workspace.settings.emailFooter,
+        autoSaveToZoho: workspace.settings.autoSaveToZoho ?? false,
       },
     },
   };

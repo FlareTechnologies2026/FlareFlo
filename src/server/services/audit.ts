@@ -21,6 +21,9 @@ export type AuditAction =
   | 'mailbox.changed'
   | 'do_not_contact.added'
   | 'do_not_contact.removed'
+  | 'reply_tracking.changed'
+  | 'reply.tagged'
+  | 'reply.saved_to_crm'
   | 'review_mode.changed';
 
 /** Never put secrets or message bodies in `details`. */

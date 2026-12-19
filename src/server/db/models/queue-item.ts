@@ -36,6 +36,8 @@ const queueItemSchema = new Schema(
     viewUrl: text,
     /** True when we can't tell whether Gmail got it. */
     unsure: { type: Boolean, default: false },
+    /** When we last looked for an answer to it. */
+    replyCheckedAt: { type: Date, default: null },
     gmailMessageId: String,
     gmailThreadId: String,
     gmailDraftId: String,
@@ -46,6 +48,8 @@ const queueItemSchema = new Schema(
 queueItemSchema.index({ workspaceId: 1, kind: 1, status: 1, createdAt: -1 });
 queueItemSchema.index({ status: 1, onApprove: 1, workspaceId: 1, queuedAt: 1 });
 queueItemSchema.index({ workspaceId: 1, countedAt: 1 });
+queueItemSchema.index({ workspaceId: 1, mailboxUserId: 1, status: 1, deliveredAt: -1 });
+queueItemSchema.index({ workspaceId: 1, gmailThreadId: 1 });
 // A job that runs twice can't write to the same person twice.
 queueItemSchema.index({ workspaceId: 1, batchId: 1, leadId: 1 }, { unique: true });
 queueItemSchema.index(
