@@ -1,20 +1,28 @@
 import type { Metadata } from 'next';
-import { ArrivesCard } from '@/components/arrives-card';
-import { PageHeader } from '@/components/page-header';
+import { leadFilterSchema } from '@/lib/leads';
 import { requireWorkspace } from '@/server/auth/context';
+import { getIcpForm } from '@/server/services/icp';
+import { splitList } from '@/lib/icp';
+import { listLeads } from '@/server/services/leads';
+import { Leads } from './leads';
 
 export const metadata: Metadata = { title: 'Find buyers' };
 
-export default async function LeadsPage() {
-  await requireWorkspace();
-  return (
-    <>
-      <PageHeader
-        kicker="Step 2 · Get customers"
-        title="Find buyers"
-        subtitle="People who match your ideal customer, scored and explained in plain words."
-      />
-      <ArrivesCard phase={3}>You will search Apollo.io for matching people here.</ArrivesCard>
-    </>
-  );
+interface Props {
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+}
+
+export default async function LeadsPage({ searchParams }: Props) {
+  const { workspace } = await requireWorkspace();
+  const filter = leadFilterSchema.parse(await searchParams);
+  const [list, icp] = await Promise.all([
+    listLeads(workspace.id, filter),
+    getIcpForm(workspace.id),
+  ]);
+  const chips = [
+    ...splitList(icp.titles),
+    ...splitList(icp.places),
+    ...icp.sizes.map((size) => `${size} people`),
+  ];
+  return <Leads list={list} filter={filter} chips={chips} />;
 }

@@ -93,9 +93,15 @@ export function Sidebar({ tools, workspaceName, account }: SidebarProps) {
                   className={cn('size-2 shrink-0 rounded-full', STATUS[tool.status].dot)}
                 />
                 {tool.label}
-                <span className="text-muted-foreground ml-auto text-xs">
-                  {STATUS[tool.status].label}
-                </span>
+                {tool.status === 'reauth' ? (
+                  <Link href="/settings#tools" className="text-red ml-auto text-xs underline">
+                    {STATUS.reauth.label}
+                  </Link>
+                ) : (
+                  <span className="text-muted-foreground ml-auto text-xs">
+                    {STATUS[tool.status].label}
+                  </span>
+                )}
               </li>
             ))}
           </ul>

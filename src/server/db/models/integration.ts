@@ -13,6 +13,12 @@ const integrationSchema = new Schema(
   { timestamps: true },
 );
 
+// One Apollo account per workspace, even if two people connect at the same moment.
+integrationSchema.index(
+  { workspaceId: 1, provider: 1 },
+  { unique: true, partialFilterExpression: { provider: 'apollo' }, name: 'one_apollo' },
+);
+
 export type IntegrationDoc = InferSchemaType<typeof integrationSchema>;
 export const Integration =
   (models.Integration as Model<IntegrationDoc>) ?? model('Integration', integrationSchema);

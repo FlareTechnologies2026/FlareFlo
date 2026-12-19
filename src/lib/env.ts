@@ -16,6 +16,8 @@ const envSchema = z.object({
     .refine((v) => Buffer.from(v, 'base64').length === 32, 'must be 32 bytes, base64 encoded'),
   APP_URL: z.url({ protocol: /^https?$/ }).transform((v) => v.replace(/\/+$/, '')),
   ANTHROPIC_API_KEY: optional(z.string().min(1)),
+  /** Only for tests, to point at a stand-in server. */
+  APOLLO_BASE_URL: optional(z.url({ protocol: /^https?$/ })),
 });
 
 export type Env = z.infer<typeof envSchema>;

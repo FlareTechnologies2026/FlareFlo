@@ -3,14 +3,16 @@
 import { revalidatePath } from 'next/cache';
 import { z } from 'zod';
 import { getEnv } from '@/lib/env';
+import { objectId } from '@/lib/ids';
 import { INVITE_ROLES } from '@/lib/roles';
 import { settingsSchema } from '@/lib/settings-schema';
 import { runAction } from '@/server/action-result';
 import { requireRole } from '@/server/auth/context';
+import { connectApollo, disconnectApollo } from '@/server/services/integrations';
 import * as team from '@/server/services/team';
 import { updateSettings } from '@/server/services/workspaces';
 
-const id = z.string().regex(/^[a-f\d]{24}$/i, 'Unknown person.');
+const id = objectId;
 const role = z.enum(INVITE_ROLES);
 const inviteSchema = z.object({ email: z.email('Enter a valid email address.'), role });
 
@@ -57,5 +59,27 @@ export async function removeTeamMember(userId: unknown) {
     const by = await requireAdmin();
     await team.removeMember(by, id.parse(userId));
     revalidatePath('/settings');
+  });
+}
+
+const apiKey = z
+  .string()
+  .trim()
+  .min(1, 'Paste your Apollo API key.')
+  .max(500)
+  .regex(/^[\x21-\x7e]+$/, 'That does not look like an API key.');
+
+export async function connectApolloKey(key: unknown) {
+  return runAction(async () => {
+    const by = await requireAdmin();
+    await connectApollo(by, apiKey.parse(key));
+    revalidatePath('/', 'layout');
+  });
+}
+
+export async function disconnectApolloKey() {
+  return runAction(async () => {
+    await disconnectApollo(await requireAdmin());
+    revalidatePath('/', 'layout');
   });
 }

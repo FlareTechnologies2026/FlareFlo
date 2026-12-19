@@ -48,3 +48,34 @@ Tests need no setup. They download and run a throwaway MongoDB. For browser test
 **Env vars:** none new. Set `ANTHROPIC_API_KEY` to use Claude.
 
 **Not tested yet:** the real Claude API. Tests use the real SDK against a stand-in server, so check the quality and speed of "Fill the rest for me" with a real key.
+
+## Phase 3: Apollo leads and scoring
+
+**Built:** Apollo connection in Settings, the Apollo client, lead search, scoring in the background worker, the Find buyers page, adding people by hand.
+
+**Apollo API, checked against docs.apollo.io on 19 December 2026**
+
+| | Confirmed | Different from the brief |
+|---|---|---|
+| Search | `POST https://api.apollo.io/api/v1/mixed_people/api_search`, 0 credits, up to 100 per page and 500 pages | Parameters go in the query string. **Last names are hidden** (`last_name_obfuscated`, such as "Hu***n"). **There is no city, country, LinkedIn link or company website**, only flags such as `has_email`. |
+| Filters | `person_titles[]`, `person_locations[]`, `organization_num_employees_ranges[]` (`"11,50"`), `page`, `per_page` | `q_organization_keyword_tags[]` is **no longer in the docs**. The documented `organization_industries[]` needs Apollo's exact industry names. |
+| Find one person | `POST /api/v1/people/match` by `id`, or by name with company or domain. `reveal_personal_emails` is off unless asked for. | 1 credit for an email **or for profile details**. So a person found without an email can still cost a credit. Nothing found costs nothing. Phone numbers cost 8 more; we never ask for them. |
+| Key | `x-api-key` header. 401 means a bad key, 403 means the key or plan can't use that call. | There is a health call (`/auth/health`), but it doesn't show whether the key may search. |
+| Limits | Per minute, hour and day, by plan. 429 with `retry-after`. | The docs give no status for "out of credits", so we also look for it in the message. |
+
+**Decisions**
+- **Names show as "Tim H."** until the email is found, because that is all Apollo gives us. Location stays empty until then too. Claude is told that an empty field means "we don't know".
+- **Duplicates** are matched on `apolloId`, or first name, last initial and company. The last initial is needed because "Tim Hunt" added by hand is "Tim H." in Apollo. In rare cases this drops a second Tim H. at the same company.
+- **Industries** are still sent as `q_organization_keyword_tags[]`, which the prototype used. If Apollo ignores it, searches are a bit wider. Check this with a real key.
+- **Connecting** tests the key with a one-person search, which is free and proves the key can search.
+- **The next page** is stored on the Icp with a hash of the search filters. Changing a filter starts again at page 1. Changing another answer, such as "proof", does not. If a page has only people we know, the search looks up to 4 pages further.
+- **The unique index on `apolloId`** uses a partial filter, not `sparse`. A sparse index on several fields would allow only one lead without an `apolloId`.
+- **Agenda is version 6**, which keeps its MongoDB part in `@agendajs/mongo-backend`. Jobs live in the `agendaJobs` collection.
+- **Restarts:** the worker hands its jobs back when it stops. If it is killed, another worker takes over after a minute. Finished batches are saved, so nobody is scored twice. A job is tried 3 times, then the leads show "Press Re-score".
+- **Everyone on the team can search and score.** Only an owner or admin can connect Apollo.
+
+**Env vars added:** `APOLLO_BASE_URL` (tests only).
+
+**You now need `npm run worker` running** for scores to appear.
+
+**Not tested yet:** the real Apollo API. Tests use a stand-in built from the docs.
