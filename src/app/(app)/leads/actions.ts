@@ -6,6 +6,7 @@ import { leadFilterSchema, newLeadSchema } from '@/lib/leads';
 import { runAction } from '@/server/action-result';
 import { requireWorkspace } from '@/server/auth/context';
 import * as leads from '@/server/services/leads';
+import { requestMessages } from '@/server/services/writing';
 import { rescore } from '@/server/services/scoring';
 
 const leadIds = z.array(objectId).max(leads.MAX_LEADS);
@@ -35,5 +36,12 @@ export async function getHotAndWarm(filter: unknown) {
   return runAction(async () => {
     const { workspace } = await requireWorkspace();
     return leads.hotAndWarmIds(workspace.id, leadFilterSchema.parse(filter));
+  });
+}
+
+export async function writeMessages(ids: unknown) {
+  return runAction(async () => {
+    const { user, workspace } = await requireWorkspace();
+    return requestMessages({ workspaceId: workspace.id, userId: user.id }, leadIds.parse(ids));
   });
 }

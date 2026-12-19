@@ -4,15 +4,20 @@ import { Button } from '@/components/ui/button';
 import { signOutNow } from '@/server/auth/actions';
 import { requireWorkspace } from '@/server/auth/context';
 import { listConnectedTools } from '@/server/services/integrations';
+import { countWaiting } from '@/server/services/queue';
 
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
   const { user, workspace } = await requireWorkspace();
-  const tools = await listConnectedTools(workspace.id);
+  const [tools, waitingCount] = await Promise.all([
+    listConnectedTools(workspace.id),
+    countWaiting(workspace.id),
+  ]);
   return (
     <ConfirmProvider>
       <div className="grid grid-cols-1 md:grid-cols-[240px_minmax(0,1fr)]">
         <Sidebar
           tools={tools}
+          waitingCount={waitingCount}
           workspaceName={workspace.name}
           account={
             <form action={signOutNow} className="border-t px-2.5 pt-3">

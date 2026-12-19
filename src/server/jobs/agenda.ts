@@ -6,6 +6,7 @@ import { connectDb } from '@/server/db/connect';
 /** Every job and the data it carries. */
 export interface Jobs {
   'score-leads': { workspaceId: string; leadIds: string[] };
+  'write-messages': { workspaceId: string; batchId: string };
 }
 
 const MAX_RETRIES = 2;

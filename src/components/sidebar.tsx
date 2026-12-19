@@ -40,10 +40,11 @@ const STATUS: Record<ConnectedTool['status'], { label: string; dot: string }> = 
 interface SidebarProps {
   tools: ConnectedTool[];
   workspaceName: string;
+  waitingCount: number;
   account: React.ReactNode;
 }
 
-export function Sidebar({ tools, workspaceName, account }: SidebarProps) {
+export function Sidebar({ tools, workspaceName, waitingCount, account }: SidebarProps) {
   const pathname = usePathname();
   const activeLink = useRef<HTMLAnchorElement>(null);
 
@@ -76,6 +77,12 @@ export function Sidebar({ tools, workspaceName, account }: SidebarProps) {
             >
               <Icon aria-hidden="true" className="size-4.5 shrink-0" />
               {label}
+              {href === '/approvals' && waitingCount > 0 && (
+                <span className="bg-primary text-primary-foreground ml-auto rounded-full px-1.5 text-xs leading-5 font-semibold tabular-nums">
+                  {waitingCount}
+                  <span className="sr-only"> waiting</span>
+                </span>
+              )}
             </Link>
           );
         })}
