@@ -10,6 +10,23 @@ const DRAFT = {
   signals: 'Just raised money; hiring sales people; new website',
 };
 
+const FITS = ['hot', 'warm', 'cold'];
+
+/** The answer depends on which of our prompts was sent. */
+function answerTo(prompt: string): object {
+  const ids = [...prompt.matchAll(/"id":"([a-f\d]{24})"/g)].map(([, id]) => id);
+  if (prompt.includes('"scores"')) {
+    return {
+      scores: ids.map((id, i) => ({
+        id,
+        score: FITS[i % 3],
+        why: 'Their title fits what you sell.',
+      })),
+    };
+  }
+  return DRAFT;
+}
+
 /** Answers like the Claude API. A description containing "bad key" gets a 401. */
 export function startFakeClaude() {
   createServer(async (req, res) => {
@@ -34,7 +51,12 @@ export function startFakeClaude() {
             type: 'message',
             role: 'assistant',
             model: 'claude-sonnet-5-5',
-            content: [{ type: 'text', text: JSON.stringify(DRAFT) }],
+            content: [
+              {
+                type: 'text',
+                text: JSON.stringify(answerTo(String(JSON.parse(body).messages[0].content))),
+              },
+            ],
             stop_reason: 'end_turn',
             usage: { input_tokens: 200, output_tokens: 100 },
           }),

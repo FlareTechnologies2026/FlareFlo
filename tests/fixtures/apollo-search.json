@@ -1,0 +1,32 @@
+{
+  "total_entries": 4,
+  "people": [
+    {
+      "id": "p1",
+      "first_name": "Asha",
+      "last_name_obfuscated": "Ra***n",
+      "title": "Founder",
+      "last_refreshed_at": "2026-01-01T00:00:00.000+00:00",
+      "has_email": true,
+      "has_city": true,
+      "has_direct_phone": "Yes",
+      "organization": { "name": "Acme Foods", "has_industry": true, "has_employee_count": true }
+    },
+    {
+      "id": "p2",
+      "first_name": "Ben",
+      "last_name_obfuscated": "Co***r",
+      "title": "CEO",
+      "has_email": false,
+      "organization": { "name": "Bluebird Labs" }
+    },
+    {
+      "id": "p3",
+      "first_name": "Chloe",
+      "last_name_obfuscated": null,
+      "title": null,
+      "organization": null
+    },
+    { "id": 4, "first_name": "Broken record" }
+  ]
+}

@@ -6,7 +6,9 @@ export type AuditAction =
   | 'invite.revoked'
   | 'invite.accepted'
   | 'member.role_changed'
-  | 'member.removed';
+  | 'member.removed'
+  | 'integration.connected'
+  | 'integration.disconnected';
 
 /** Never put secrets or message bodies in `details`. */
 export async function audit(

@@ -28,6 +28,20 @@ export class NotConnected extends AppError {
   }
 }
 
+/** A connected tool stopped accepting our key or token. The user has to connect it again. */
+export class NeedsReauth extends AppError {
+  constructor(message: string) {
+    super('needs_reauth', message, 503);
+  }
+}
+
+/** The user's plan or credits for a connected tool have run out. */
+export class QuotaExceeded extends AppError {
+  constructor(message: string) {
+    super('quota_exceeded', message, 402);
+  }
+}
+
 export class RateLimited extends AppError {
   constructor(message: string) {
     super('rate_limited', message, 429);

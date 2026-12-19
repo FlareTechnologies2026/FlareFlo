@@ -1,15 +1,20 @@
 import { loadEnvConfig } from '@next/env';
 import { getEnv } from '@/lib/env';
-import { connectDb, disconnectDb } from '@/server/db/connect';
+import { disconnectDb } from '@/server/db/connect';
+import { registerJobs } from '@/server/jobs';
+import { getAgenda } from '@/server/jobs/agenda';
 
-/** Background jobs run here. Phase 5 adds Agenda; for now it only proves the process works. */
+/** Background jobs run here, outside the web server. */
 async function main() {
   loadEnvConfig(process.cwd(), process.env.NODE_ENV !== 'production');
   getEnv();
-  await connectDb();
+  const agenda = await getAgenda();
+  registerJobs(agenda);
+  await agenda.start();
   console.log('worker ready');
 
   const stop = async () => {
+    await agenda.stop(); // hands running jobs back, so the next worker picks them up at once
     await disconnectDb();
     process.exit(0);
   };

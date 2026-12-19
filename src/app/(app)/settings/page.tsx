@@ -6,7 +6,9 @@ import { hasRole } from '@/lib/roles';
 import { signOutNow } from '@/server/auth/actions';
 import { requireWorkspace } from '@/server/auth/context';
 import { getUsageThisMonth } from '@/server/services/ai-usage';
+import { listConnectedTools } from '@/server/services/integrations';
 import { listInvites, listMembers } from '@/server/services/team';
+import { ConnectedTools } from './connected-tools';
 import { SettingsForm } from './settings-form';
 import { Team } from './team';
 
@@ -15,10 +17,11 @@ export const metadata: Metadata = { title: 'Settings' };
 export default async function SettingsPage() {
   const { user, workspace, role } = await requireWorkspace();
   const canManage = hasRole(role, 'admin');
-  const [members, invites, usage] = await Promise.all([
+  const [members, invites, usage, tools] = await Promise.all([
     listMembers(workspace.id),
     canManage ? listInvites(workspace.id) : [],
     getUsageThisMonth(workspace.id),
+    listConnectedTools(workspace.id),
   ]);
   const { senderName, bookingUrl, onApprove, dailySendCap, emailFooter } = workspace.settings;
 
@@ -55,6 +58,10 @@ export default async function SettingsPage() {
             )}
           </CardContent>
         </Card>
+        <ConnectedTools
+          apollo={tools.find((tool) => tool.id === 'apollo')?.status ?? 'missing'}
+          canManage={canManage}
+        />
         <Team members={members} invites={invites} canManage={canManage} currentUserId={user.id} />
         <p className="text-muted-foreground text-sm">
           AI usage this month: {usage.tokens.toLocaleString('en-US')} tokens in{' '}

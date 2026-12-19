@@ -10,6 +10,8 @@ export function setupTestDb() {
   beforeAll(async () => {
     server = await MongoMemoryServer.create();
     await mongoose.connect(server.getUri('test'));
+    // What `connectDb` returns, so the job queue uses this database too.
+    Object.assign(globalThis, { __flarefloDb: Promise.resolve(mongoose) });
   });
   beforeEach(async () => {
     const collections = await mongoose.connection.db!.collections();

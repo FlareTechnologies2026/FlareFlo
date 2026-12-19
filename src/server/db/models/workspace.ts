@@ -21,6 +21,8 @@ const workspaceSchema = new Schema(
     ownerId: { type: Schema.Types.ObjectId, ref: 'User', required: true },
     /** True for the workspace made at first sign-in. */
     isInitial: Boolean,
+    /** Email addresses and domains we must never write to. Phase 6 fills it from replies. */
+    doNotContact: { type: [String], default: [] },
     settings: { type: settingsSchema, default: () => ({}), required: true },
   },
   { timestamps: true },

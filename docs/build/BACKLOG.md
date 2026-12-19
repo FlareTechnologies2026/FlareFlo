@@ -7,3 +7,4 @@ Things found while building that belong to a later phase.
 - **Phase 5: Gmail test users reconnect weekly.** While the Google app is in "Testing", refresh tokens for Gmail scopes expire after 7 days. Handle `NeedsReauth` well.
 - **Transfer ownership** of a workspace.
 - **Phase 4: pick one booking link.** Settings and the ideal-customer answers each have one, as the briefs ask. Decide which one messages use.
+- **Phase 6: "already a customer" check.** Excluded companies are matched by name only, because Apollo's search doesn't return website addresses.
