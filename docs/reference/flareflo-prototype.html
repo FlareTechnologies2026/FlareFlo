@@ -1,0 +1,1088 @@
+<!DOCTYPE html>
+<html lang="en">
+<head><meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>FlareFlo</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,650;12..96,750&family=Figtree:wght@400;500;600;700&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js"></script>
+<style>
+/* Layout idea: a quiet white workspace; colour only marks which module you're in and what needs you. */
+:root{
+  color-scheme: light;
+  --bg:#FFFFFF;
+  --surface:#F7F7FA;
+  --line:#ECECF2;
+  --ink:#15151C;
+  --muted:#6B6B7A;
+  --primary:#2D5BFF;
+  --primary-soft:#EEF2FF;
+  --pink:#E8407E;  --pink-soft:#FFF0F5;
+  --lav:#6E52E6;   --lav-soft:#F3F0FE;
+  --teal:#0E7C6B;  --teal-soft:#E8F6F2;
+  --peach:#F2883F; --peach-soft:#FFF4EC;
+  --good:#12925F;  --good-soft:#E8F7EF;
+  --warn:#B97300;  --warn-soft:#FFF6E3;
+  --bad:#D93B3B;   --bad-soft:#FDEEEE;
+  --display:'Bricolage Grotesque', 'Figtree', system-ui, sans-serif;
+  --body:'Figtree', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --r:14px;
+}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0}
+body{background:var(--bg);color:var(--ink);font:15px/1.55 var(--body);-webkit-font-smoothing:antialiased}
+h1,h2,h3{font-family:var(--display);margin:0;text-wrap:balance;letter-spacing:-.01em}
+p{margin:0}
+a{color:var(--primary)}
+button,input,select,textarea{font:inherit;color:inherit}
+:focus-visible{outline:2px solid var(--primary);outline-offset:2px;border-radius:8px}
+.app{display:grid;grid-template-columns:236px minmax(0,1fr);min-height:100%}
+
+/* sidebar */
+.side{border-right:1px solid var(--line);padding:22px 14px 18px;display:flex;flex-direction:column;gap:2px;position:sticky;top:0;height:100vh;height:100dvh;overflow:auto;background:var(--bg)}
+.brand{display:flex;align-items:center;gap:10px;padding:2px 10px 20px}
+.brand b{font-family:var(--display);font-size:21px;font-weight:750;letter-spacing:-.02em}
+.brand small{display:block;font-size:11.5px;color:var(--muted);margin-top:-3px}
+.nav{display:flex;align-items:center;gap:11px;padding:9px 10px;border-radius:10px;border:0;background:none;cursor:pointer;text-align:left;width:100%;color:var(--ink);font-weight:500}
+.nav:hover{background:var(--surface)}
+.nav.on{background:var(--surface);font-weight:650}
+.nav .ic{width:28px;height:28px;border-radius:8px;display:grid;place-items:center;flex:none}
+.nav .ic svg{width:16px;height:16px}
+.nav .count{margin-left:auto;font-size:12px;font-weight:700;background:var(--pink);color:#fff;border-radius:99px;padding:1px 8px;font-variant-numeric:tabular-nums}
+.side .grow{flex:1}
+.conns{border-top:1px solid var(--line);padding:14px 10px 0;margin-top:12px;display:grid;gap:7px;font-size:13px}
+.conns h4{margin:0 0 2px;font-size:11.5px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);font-weight:600}
+.conn{display:flex;align-items:center;gap:8px}
+.dot{width:8px;height:8px;border-radius:50%;background:#C9C9D3;flex:none}
+.dot.ready{background:var(--good)} .dot.ask{background:var(--peach)} .dot.reauth,.dot.missing{background:var(--bad)}
+.conn span:last-child{margin-left:auto;color:var(--muted);font-size:12px}
+
+/* main */
+main{padding:30px clamp(16px,4vw,44px) 80px;min-width:0}
+.wrap{max-width:1060px;margin:0 auto}
+.head{display:flex;align-items:flex-end;justify-content:space-between;gap:16px;flex-wrap:wrap;margin-bottom:26px}
+.head h1{font-size:32px;font-weight:700}
+.head p{color:var(--muted);margin-top:6px;max-width:60ch}
+.eyebrow{display:inline-flex;align-items:center;gap:7px;font-size:12.5px;font-weight:600;padding:4px 10px;border-radius:99px;margin-bottom:12px}
+
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;border-radius:11px;padding:10px 16px;border:1px solid transparent;cursor:pointer;font-weight:600;font-size:14.5px;white-space:nowrap;text-decoration:none;transition:background .15s,border-color .15s}
+.btn.primary{background:var(--primary);color:#fff}
+.btn.primary:hover{background:#1F48E6}
+.btn.ghost{background:#fff;border-color:var(--line);color:var(--ink)}
+.btn.ghost:hover{border-color:#D6D6E0;background:var(--surface)}
+.btn.soft{background:var(--surface);color:var(--ink)}
+.btn.small{padding:7px 12px;font-size:13.5px;border-radius:9px}
+.btn.link{background:none;border:0;padding:4px 2px;color:var(--primary)}
+.btn[disabled]{opacity:.55;cursor:not-allowed}
+.spin{width:14px;height:14px;border:2px solid currentColor;border-right-color:transparent;border-radius:50%;animation:sp .8s linear infinite}
+@keyframes sp{to{transform:rotate(360deg)}}
+
+.card{border:1px solid var(--line);border-radius:var(--r);padding:20px;background:#fff}
+.card h3{font-size:18px;font-weight:650}
+.muted{color:var(--muted)}
+.small{font-size:13px}
+.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.grid{display:grid;gap:14px}
+.g2{grid-template-columns:repeat(2,minmax(0,1fr))}
+.g3{grid-template-columns:repeat(3,minmax(0,1fr))}
+.g4{grid-template-columns:repeat(4,minmax(0,1fr))}
+.chip{display:inline-flex;align-items:center;gap:6px;font-size:12.5px;font-weight:600;padding:3px 10px;border-radius:99px;background:var(--surface);color:var(--ink);white-space:nowrap}
+.chip.hot,.chip.strong{background:var(--pink-soft);color:var(--pink)}
+.chip.warm,.chip.good{background:var(--peach-soft);color:#B4571A}
+.chip.cold,.chip.maybe{background:var(--surface);color:var(--muted)}
+.chip.ex{background:var(--warn-soft);color:var(--warn)}
+.chip.ok{background:var(--good-soft);color:var(--good)}
+.chip.inv{background:var(--lav-soft);color:var(--lav)}
+.chip.cus{background:var(--pink-soft);color:var(--pink)}
+
+/* home */
+.hero{padding:34px 0 8px}
+.hero h1{font-size:clamp(34px,5.4vw,58px);font-weight:750;line-height:1.02;letter-spacing:-.035em;max-width:14ch}
+.hero h1 em{font-style:normal;color:var(--primary)}
+.hero p{font-size:18px;color:var(--muted);max-width:56ch;margin-top:16px}
+.replaces{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:22px}
+.replaces .x{font-size:13.5px;padding:6px 12px;border-radius:99px;border:1px dashed #D5D5DF;color:var(--muted);text-decoration:line-through;text-decoration-color:var(--pink);text-decoration-thickness:2px}
+.replaces .arrow{color:var(--muted);font-size:13.5px;padding:0 4px}
+.replaces .one{font-size:13.5px;font-weight:700;padding:6px 14px;border-radius:99px;background:var(--primary);color:#fff}
+.stat{padding:18px 18px 16px}
+.stat .n{font-family:var(--display);font-size:34px;font-weight:700;font-variant-numeric:tabular-nums;line-height:1.1}
+.stat .l{color:var(--muted);font-size:13.5px;margin-top:2px}
+.stat.attn{border-color:#FFC7DA;background:var(--pink-soft)}
+.next{display:flex;gap:18px;align-items:center;justify-content:space-between;flex-wrap:wrap;background:var(--primary-soft);border-color:#DCE4FF}
+.next h3{font-size:20px}
+.mod{display:flex;flex-direction:column;gap:10px;padding:22px}
+.mod .badge{width:42px;height:42px;border-radius:12px;display:grid;place-items:center}
+.mod .badge svg{width:22px;height:22px}
+.mod h3{font-size:20px}
+.mod .grow{flex:1}
+.steps{display:grid;gap:10px;margin-top:4px}
+.step{display:flex;gap:12px;align-items:center;font-size:14.5px}
+.step .tick{width:22px;height:22px;border-radius:50%;border:2px solid #D5D5DF;display:grid;place-items:center;flex:none}
+.step.done .tick{background:var(--good);border-color:var(--good);color:#fff}
+.step.done span{color:var(--muted);text-decoration:line-through}
+
+/* forms */
+.form{display:grid;gap:18px}
+.q{display:grid;gap:7px}
+.q label{font-weight:600;font-size:14.5px}
+.q label .n{display:inline-grid;place-items:center;width:22px;height:22px;border-radius:7px;background:var(--surface);font-size:12px;margin-right:8px;color:var(--muted);font-variant-numeric:tabular-nums}
+.q .hint{font-size:12.5px;color:var(--muted)}
+input[type=text],input[type=url],input[type=email],select,textarea{width:100%;border:1px solid var(--line);border-radius:11px;padding:10px 13px;background:#fff;transition:border-color .15s}
+input:focus,select:focus,textarea:focus{border-color:var(--primary);outline:none;box-shadow:0 0 0 3px var(--primary-soft)}
+textarea{resize:vertical;min-height:76px;line-height:1.5}
+.pills{display:flex;flex-wrap:wrap;gap:8px}
+.pill{border:1px solid var(--line);background:#fff;border-radius:99px;padding:6px 13px;font-size:13.5px;cursor:pointer;font-weight:500}
+.pill.on{background:var(--ink);color:#fff;border-color:var(--ink)}
+.opt{color:var(--muted);font-weight:500;font-size:12.5px;margin-left:6px}
+
+/* table */
+.tablewrap{overflow-x:auto;border:1px solid var(--line);border-radius:var(--r)}
+table{width:100%;border-collapse:collapse;font-size:14px}
+th{text-align:left;font-size:12px;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);font-weight:600;padding:11px 14px;background:var(--surface);border-bottom:1px solid var(--line);white-space:nowrap}
+td{padding:13px 14px;border-bottom:1px solid var(--line);vertical-align:top}
+tr:last-child td{border-bottom:0}
+tr.sel td{background:#FAFBFF}
+td .nm{font-weight:650}
+td .sub{color:var(--muted);font-size:13px}
+.cb{width:18px;height:18px;accent-color:var(--primary);cursor:pointer}
+.toolbar{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:14px}
+
+/* approvals */
+.seg{display:inline-flex;background:var(--surface);border-radius:12px;padding:4px;gap:2px;flex-wrap:wrap}
+.seg button{border:0;background:none;padding:8px 13px;border-radius:9px;cursor:pointer;font-size:13.5px;font-weight:600;color:var(--muted)}
+.seg button.on{background:#fff;color:var(--ink);box-shadow:0 1px 2px rgba(20,20,40,.08)}
+.tabs{display:flex;gap:6px;margin-bottom:16px;flex-wrap:wrap}
+.tab{border:1px solid var(--line);background:#fff;border-radius:99px;padding:7px 14px;font-weight:600;font-size:13.5px;cursor:pointer}
+.tab.on{background:var(--ink);color:#fff;border-color:var(--ink)}
+.msg{display:grid;gap:14px}
+.msg .who{display:flex;gap:12px;align-items:center}
+.av{width:40px;height:40px;border-radius:12px;display:grid;place-items:center;font-weight:700;font-size:14px;flex:none}
+.msg .why{font-size:13.5px;color:var(--muted)}
+.field{display:grid;gap:6px}
+.field .lab{display:flex;justify-content:space-between;align-items:center;font-size:12.5px;font-weight:600;color:var(--muted);text-transform:uppercase;letter-spacing:.05em}
+.field .lab .cnt{text-transform:none;letter-spacing:0;font-weight:500;font-variant-numeric:tabular-nums}
+.field .lab .cnt.over{color:var(--bad)}
+.acts{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;align-items:center;border-top:1px solid var(--line);padding-top:14px}
+.banner{display:flex;gap:14px;align-items:center;justify-content:space-between;flex-wrap:wrap;padding:14px 18px;border-radius:var(--r);background:var(--primary-soft);margin-bottom:16px}
+.banner.warn{background:var(--warn-soft)}
+.done-list{display:grid;gap:8px}
+.done-item{display:flex;gap:10px;align-items:center;justify-content:space-between;padding:10px 14px;border:1px solid var(--line);border-radius:12px;font-size:14px;flex-wrap:wrap}
+
+.empty{text-align:center;padding:44px 20px;border:1px dashed #D9D9E3;border-radius:var(--r)}
+.empty h3{font-size:20px;margin-bottom:6px}
+.empty p{color:var(--muted);max-width:46ch;margin:0 auto 16px}
+.note{font-size:13px;color:var(--muted);display:flex;gap:8px;align-items:flex-start}
+.note svg{flex:none;margin-top:2px}
+
+.drop{border:1.5px dashed #CFCFDB;border-radius:var(--r);padding:20px;text-align:center;cursor:pointer;background:var(--surface)}
+.drop:hover{border-color:var(--lav)}
+.score{font-family:var(--display);font-size:44px;font-weight:750;line-height:1;color:var(--lav)}
+ul.clean{margin:6px 0 0;padding-left:18px;display:grid;gap:4px}
+
+/* toast + dialog */
+.toasts{position:fixed;right:18px;bottom:18px;display:grid;gap:8px;z-index:50;max-width:min(420px,calc(100vw - 36px))}
+.toast{background:var(--ink);color:#fff;border-radius:12px;padding:12px 16px;font-size:14px;box-shadow:0 8px 24px rgba(20,20,40,.18);animation:up .2s ease}
+.toast.err{background:var(--bad)}
+@keyframes up{from{transform:translateY(8px);opacity:0}}
+.scrim{position:fixed;inset:0;background:rgba(20,20,35,.32);display:grid;place-items:center;z-index:60;padding:16px}
+.dialog{background:#fff;border-radius:18px;padding:24px;max-width:460px;width:100%;display:grid;gap:14px;box-shadow:0 20px 60px rgba(20,20,40,.25)}
+.dialog h3{font-size:20px}
+
+@media (max-width:860px){
+  .app{grid-template-columns:1fr}
+  .side{position:sticky;height:auto;flex-direction:row;align-items:center;overflow-x:auto;padding:10px 12px;border-right:0;border-bottom:1px solid var(--line);z-index:5;gap:4px}
+  .brand{padding:0 8px 0 2px}.brand small{display:none}
+  .nav{width:auto;white-space:nowrap;padding:7px 9px}
+  .nav .lbl{font-size:13.5px}
+  .side .grow,.conns{display:none}
+  .g3,.g4{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@media (max-width:560px){
+  .g2,.g3{grid-template-columns:1fr}
+  .nav .ic{display:none}
+  .head h1{font-size:26px}
+}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div class="app">
+  <nav class="side" id="side" aria-label="Main"></nav>
+  <main id="main"><div class="wrap" id="view"></div></main>
+</div>
+<div class="toasts" id="toasts" role="status" aria-live="polite"></div>
+<div id="modal"></div>
+
+<script>
+/* ---------- helpers ---------- */
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const uid = () => Math.random().toString(36).slice(2, 10);
+const use = n => (window.claude && window.claude.use) ? window.claude.use(n).catch(() => null) : Promise.resolve(null);
+const splitList = s => String(s || '').split(/[,;\n]/).map(x => x.trim()).filter(Boolean);
+const initials = n => String(n || '?').split(/\s+/).map(w => w[0]).join('').slice(0, 2).toUpperCase();
+const SV = { apollo: 'Apollo.io', gmail: 'Gmail', zoho: 'Zoho CRM' };
+const SIZES = ['1-10', '11-50', '51-200', '201-500', '501-1000'];
+
+const IC = {
+  home: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11l9-7 9 7"/><path d="M5 10v10h14V10"/></svg>',
+  target: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1.5" fill="currentColor"/></svg>',
+  people: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.8-3.6 3.4-5.5 6.5-5.5s5.7 1.9 6.5 5.5"/><circle cx="17.5" cy="9" r="2.5"/><path d="M17 14.5c2.4.2 4 1.8 4.6 4.5"/></svg>',
+  check: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12.5l5 5L20 6.5"/></svg>',
+  inbox: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 13l3-8h12l3 8v6H3z"/><path d="M3 13h5l1.5 2.5h5L16 13h5"/></svg>',
+  rocket: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 15l-3-3c1.5-5 5-8.5 11-9-0.5 6-4 9.5-9 11z"/><path d="M9 12H5l3-4h4"/><path d="M12 15v4l4-3v-4"/></svg>',
+  hand: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="7" cy="7" r="3"/><circle cx="17" cy="7" r="3"/><path d="M2 20c.6-3.4 2.4-5 5-5s4.4 1.6 5 5"/><path d="M12 20c.6-3.4 2.4-5 5-5s4.4 1.6 5 5"/></svg>',
+  gear: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M4.2 4.2l2.1 2.1M17.7 17.7l2.1 2.1M2 12h3M19 12h3M4.2 19.8l2.1-2.1M17.7 6.3l2.1-2.1"/></svg>',
+  info: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/></svg>'
+};
+
+/* ---------- state ---------- */
+function exampleState() {
+  return {
+    v: 1, examples: true, approvedInBatch: 0,
+    icp: {
+      sell: 'We run marketing and LinkedIn outreach for B2B founders so they never run out of customers.',
+      industries: 'SaaS, IT services, Fintech',
+      places: 'United States, United Arab Emirates, India',
+      sizes: ['11-50', '51-200'],
+      titles: 'Founder, CEO, Co-Founder',
+      problem: 'They have a good product but no steady flow of new customers, and no sales team yet.',
+      signals: 'Raised money recently; hiring sales roles; no LinkedIn posts in 90 days',
+      proof: 'Took a US bike-parts brand from $10K to $60K monthly sales.',
+      exclude: '',
+      cta: 'https://calendly.com/flaretechnologies-marketing/30min'
+    },
+    leads: [
+      { id: 'ex1', example: true, name: 'Riya Kapoor', title: 'Founder & CEO', company: 'Northwind Labs', location: 'Austin, United States', score: 'hot', why: 'Raised a seed round recently and is hiring two sales reps.', status: 'queued' },
+      { id: 'ex2', example: true, name: 'Omar Haddad', title: 'Co-Founder', company: 'Blue Dune Logistics', location: 'Dubai, UAE', score: 'warm', why: 'Team of 40 and growing, but no LinkedIn posts since March.', status: 'new' },
+      { id: 'ex3', example: true, name: 'Ananya Iyer', title: 'CEO', company: 'Ledgerly', location: 'Bengaluru, India', score: 'warm', why: 'Fintech with 25 people; website has no clear next step for buyers.', status: 'new' },
+      { id: 'ex4', example: true, name: 'Daniel Brooks', title: 'Founder', company: 'Pinecrest Analytics', location: 'Denver, United States', score: 'cold', why: 'Right size, but no buying signals yet.', status: 'new' }
+    ],
+    queue: [
+      { id: 'q1', example: true, kind: 'customer', leadId: 'ex1', name: 'Riya Kapoor', title: 'Founder & CEO', company: 'Northwind Labs', fit: 'hot', why: 'Raised a seed round recently and is hiring two sales reps.', to: 'riya@example.com', linkedin: '',
+        note: 'Hi Riya, congrats on the seed round. I work with B2B founders on getting a steady flow of customers, and Northwind caught my eye. Would love to connect.',
+        subject: "Northwind's next 20 customers",
+        body: "Hi Riya,\n\nSaw that Northwind just raised and is hiring two sales reps. That usually means the next few months are about filling the pipeline fast.\n\nI thought it's best to be direct. I genuinely think we can help you get a steady flow of qualified meetings, and I already have a plan.\n\nOpen to a 20-minute call this week? https://calendly.com/flaretechnologies-marketing/30min\n\nAdity",
+        status: 'waiting' }
+    ],
+    settings: { mode: 'review', investorMode: 'review', onApprove: 'draft', senderName: 'Adity', calendar: 'https://calendly.com/flaretechnologies-marketing/30min' },
+    iip: { company: 'FlareFlo.ai', what: 'A sales team in a box for founders: finds buyers and investors, writes to them, books the meetings.', sector: 'B2B SaaS, Sales tech, AI', stage: 'Pre-seed', raising: '$150K to $300K', location: 'India', cheque: '$25K to $100K', type: 'VC funds and angels', traction: '' },
+    deck: null, investors: [], replies: [], repliesAt: 0, repliesScope: ''
+  };
+}
+let S = exampleState();
+const ui = { sel: new Set(), invSel: new Set(), qSel: new Set(), busy: {}, tab: 'customer', showDone: false };
+const caps = { mcp: null, sample: null, db: null, user: null, uid: null, admin: true, ready: false };
+const conn = { 'Apollo.io': 'checking', 'Gmail': 'checking', 'Zoho CRM': 'checking', claude: 'checking' };
+const net = { founders: [], intros: [], loaded: false, err: null };
+
+function merge(d) {
+  const base = exampleState();
+  const out = Object.assign({}, base, d);
+  out.icp = Object.assign({}, base.icp, d.icp || {});
+  out.settings = Object.assign({}, base.settings, d.settings || {});
+  out.iip = Object.assign({}, base.iip, d.iip || {});
+  for (const k of ['leads', 'queue', 'investors', 'replies']) if (!Array.isArray(out[k])) out[k] = [];
+  return out;
+}
+
+/* ---------- saving ---------- */
+let saveT = null, saving = false, again = false;
+function save() { clearTimeout(saveT); saveT = setTimeout(flush, 700); }
+async function flush() {
+  if (saving) { again = true; return; }
+  saving = true;
+  const data = JSON.parse(JSON.stringify(S));
+  if (data.deck && data.deck.text) data.deck.text = data.deck.text.slice(0, 15000);
+  try { localStorage.setItem('flareflo-v1', JSON.stringify(data)); } catch (e) {}
+  if (caps.db && caps.uid) {
+    try { await caps.db.doc('data/users/' + caps.uid + '/state').set(data); }
+    catch (e) { if (e && e.code === 'quota_exceeded') toast('Storage is full. Clear old leads to keep saving.', true); }
+  }
+  saving = false;
+  if (again) { again = false; flush(); }
+}
+
+/* ---------- feedback ---------- */
+function toast(msg, err) {
+  const t = document.createElement('div');
+  t.className = 'toast' + (err ? ' err' : '');
+  t.textContent = msg;
+  $('#toasts').appendChild(t);
+  setTimeout(() => t.remove(), err ? 7000 : 4200);
+}
+function ask({ title, text, ok = 'Continue', cancel = 'Cancel', input = null }) {
+  return new Promise(res => {
+    const m = $('#modal');
+    m.innerHTML = `<div class="scrim"><div class="dialog" role="dialog" aria-modal="true" aria-labelledby="dlgT">
+      <h3 id="dlgT">${esc(title)}</h3><p class="muted">${esc(text)}</p>
+      ${input !== null ? `<textarea id="dlgIn" rows="3">${esc(input)}</textarea>` : ''}
+      <div class="row" style="justify-content:flex-end"><button class="btn ghost" id="dlgNo">${esc(cancel)}</button><button class="btn primary" id="dlgOk">${esc(ok)}</button></div></div></div>`;
+    const done = v => { m.innerHTML = ''; res(v); };
+    $('#dlgNo').onclick = () => done(false);
+    $('#dlgOk').onclick = () => done(input !== null ? ($('#dlgIn').value || '') : true);
+    $('#dlgOk').focus();
+  });
+}
+function mcpMsg(e, server) {
+  const c = e && e.code;
+  if (c === 'needs_reauth') return `Reconnect ${server} in claude.ai Settings → Connectors, then try again.`;
+  if (c === 'server_not_connected' || c === 'selection_required') return `Add ${server} in claude.ai Settings → Connectors to use this step.`;
+  if (c === 'not_in_manifest') return `${server} is turned off for this page. Allow it to use this step.`;
+  if (c === 'approval_required') return `This needs your OK. Click again and choose Allow.`;
+  if (c === 'blocked_by_policy') return `Your organization blocks this ${server} action.`;
+  if (c === 'server_unavailable') return `${server} didn't answer. Try again in a moment.`;
+  if (c === 'tool_error') return `${server} said: ${String(e.message || 'it could not do that').slice(0, 180)}`;
+  if (c === 'no_mcp') return `Connectors aren't available in this view. Open FlareFlo on claude.ai.`;
+  return `${server} hit a problem${e && e.message ? ': ' + String(e.message).slice(0, 140) : '.'}`;
+}
+function aiMsg(e) {
+  const c = e && e.code;
+  if (c === 'no_ai' || c === 'not_granted') return 'Allow Claude for this page to use AI writing and scoring.';
+  if (c === 'rate_limited') return 'Claude is busy right now. Try again in a minute.';
+  return 'Claude could not finish that. Try again.';
+}
+async function call(serverKey, tool, input) {
+  const server = SV[serverKey];
+  if (!caps.mcp) throw { code: 'no_mcp' };
+  const r = await caps.mcp.callTool(server, tool, input);
+  conn[server] = 'ready'; renderSide();
+  return r.payload !== undefined ? r.payload : r;
+}
+async function ai(prompt) {
+  if (!caps.sample) throw { code: 'no_ai' };
+  let v;
+  if (typeof caps.sample.json === 'function') v = await caps.sample.json(prompt, { modelTier: 'default' });
+  else {
+    const r = await caps.sample(prompt, { modelTier: 'default' });
+    const t = String(r.text || '').replace(/^```(json)?/m, '').replace(/```\s*$/m, '');
+    v = JSON.parse(t.slice(t.indexOf('{'), t.lastIndexOf('}') + 1));
+  }
+  return v;
+}
+function busy(key, on) { ui.busy[key] = on; render(); }
+const spin = k => ui.busy[k] ? '<span class="spin" aria-hidden="true"></span>' : '';
+
+/* ---------- data shaping ---------- */
+function pickArray(p, keys) {
+  if (Array.isArray(p)) return p;
+  if (!p || typeof p !== 'object') return [];
+  for (const k of keys) if (Array.isArray(p[k])) return p[k];
+  for (const v of Object.values(p)) if (v && typeof v === 'object' && !Array.isArray(v)) { for (const k of keys) if (Array.isArray(v[k])) return v[k]; }
+  return [];
+}
+function personFrom(p) {
+  const org = p.organization || p.account || {};
+  const name = p.name || [p.first_name, p.last_name].filter(Boolean).join(' ') || 'Unknown';
+  return {
+    id: uid(), apolloId: p.id || p.person_id || '', name, first: p.first_name || name.split(' ')[0], last: p.last_name || name.split(' ').slice(1).join(' '),
+    title: p.title || p.headline || '', company: org.name || p.organization_name || p.company || '',
+    domain: org.primary_domain || org.domain || p.organization_domain || '',
+    linkedin: p.linkedin_url || '', email: p.email && !/not_unlocked|email_not/i.test(p.email) ? p.email : '',
+    location: [p.city, p.state, p.country].filter(Boolean).join(', '),
+    score: '', why: '', status: 'new'
+  };
+}
+const stats = () => ({
+  leads: S.leads.length,
+  waiting: S.queue.filter(q => q.status === 'waiting').length,
+  out: S.queue.filter(q => ['sent', 'drafted', 'approved'].includes(q.status)).length,
+  replies: S.replies.length
+});
+
+/* ---------- sidebar ---------- */
+const NAV = [
+  ['home', 'Home', 'home', 'var(--primary)', 'var(--primary-soft)'],
+  ['ideal-customer', 'Who you sell to', 'target', 'var(--pink)', 'var(--pink-soft)'],
+  ['leads', 'Find buyers', 'people', 'var(--pink)', 'var(--pink-soft)'],
+  ['approvals', 'Approve', 'check', 'var(--good)', 'var(--good-soft)'],
+  ['inbox', 'Replies', 'inbox', 'var(--peach)', 'var(--peach-soft)'],
+  ['investors', 'Raise money', 'rocket', 'var(--lav)', 'var(--lav-soft)'],
+  ['network', 'Meet founders', 'hand', 'var(--teal)', 'var(--teal-soft)'],
+  ['setup', 'Settings', 'gear', 'var(--muted)', 'var(--surface)']
+];
+const CONN_LABEL = { ready: 'Connected', ask: 'Asks on first use', reauth: 'Reconnect', missing: 'Not added', off: 'Unavailable', checking: 'Checking…' };
+function renderSide() {
+  const v = view(), st = stats();
+  $('#side').innerHTML = `
+    <div class="brand"><svg width="32" height="32" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="9" fill="var(--primary)"/><path d="M7 19c3-6 6 2 9-4s6 2 9-4" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round"/><circle cx="25" cy="11" r="2.2" fill="#FFB6CF"/></svg>
+      <div><b>FlareFlo</b><small>Your sales team, built in</small></div></div>
+    ${NAV.map(([id, label, ic, c, bg]) => `<button class="nav ${v === id ? 'on' : ''}" data-act="go" data-to="${id}" ${v === id ? 'aria-current="page"' : ''}>
+      <span class="ic" style="color:${c};background:${bg}">${IC[ic]}</span><span class="lbl">${label}</span>
+      ${id === 'approvals' && st.waiting ? `<span class="count">${st.waiting}</span>` : ''}</button>`).join('')}
+    <div class="grow"></div>
+    <div class="conns"><h4>Connected tools</h4>
+      ${['Apollo.io', 'Gmail', 'Zoho CRM'].map(n => `<div class="conn"><span class="dot ${conn[n]}"></span><span>${n}</span><span>${CONN_LABEL[conn[n]] || ''}</span></div>`).join('')}
+      <div class="conn"><span class="dot ${conn.claude === 'ready' ? 'ready' : conn.claude === 'off' ? 'missing' : ''}"></span><span>Claude AI</span><span>${conn.claude === 'ready' ? 'Ready' : conn.claude === 'off' ? 'Unavailable' : 'Checking…'}</span></div>
+    </div>`;
+}
+
+/* ---------- views ---------- */
+function view() { const h = location.hash.slice(1); return NAV.some(n => n[0] === h) ? h : 'home'; }
+function exampleBar() {
+  if (!S.examples) return '';
+  return `<div class="banner warn"><div class="row"><span class="chip ex">Example data</span><span class="small">You're looking at sample leads and messages so you can see how FlareFlo works.</span></div>
+    <button class="btn ghost small" data-act="clearExamples">Clear examples and start</button></div>`;
+}
+
+function vHome() {
+  const st = stats();
+  const icpDone = !!(S.icp.sell && S.icp.titles && !S.examples) || (!S.examples && S.icp.sell);
+  const leadsDone = S.leads.some(l => !l.example);
+  const sentDone = S.queue.some(q => !q.example && ['sent', 'drafted', 'approved'].includes(q.status));
+  let next;
+  if (!icpDone) next = ['Tell FlareFlo who you sell to', '10 quick answers. It takes about 5 minutes.', 'ideal-customer', 'Start here'];
+  else if (!leadsDone) next = ['Find your first buyers', 'FlareFlo searches for people who match, and explains why each one fits.', 'leads', 'Find buyers'];
+  else if (st.waiting) next = [`${st.waiting} message${st.waiting > 1 ? 's' : ''} waiting for your OK`, 'Read, tweak if you want, and approve. Nothing goes out without you.', 'approvals', 'Review now'];
+  else next = ['Check your replies', 'See who wrote back and book the meetings.', 'inbox', 'Open replies'];
+  return `
+  ${exampleBar()}
+  <section class="hero">
+    <h1>You don't need a <em>sales team</em> now.</h1>
+    <p>FlareFlo finds the right buyers and investors, writes to them the way you would, and lines up the meetings. You just say yes.</p>
+    <div class="replaces" aria-label="What FlareFlo replaces">
+      <span class="x">A sales hire</span><span class="x">A lead database</span><span class="x">An outreach tool</span><span class="x">An investor CRM</span><span class="x">A networking club</span>
+      <span class="arrow">→</span><span class="one">One FlareFlo login</span>
+    </div>
+  </section>
+  <div class="grid g4" style="margin-top:28px">
+    <div class="card stat"><div class="n">${st.leads}</div><div class="l">People found</div></div>
+    <div class="card stat ${st.waiting ? 'attn' : ''}"><div class="n">${st.waiting}</div><div class="l">Waiting for your OK</div></div>
+    <div class="card stat"><div class="n">${st.out}</div><div class="l">Messages out</div></div>
+    <div class="card stat"><div class="n">${st.replies}</div><div class="l">Replies</div></div>
+  </div>
+  <div class="card next" style="margin-top:14px">
+    <div><div class="small muted" style="font-weight:600;margin-bottom:4px">Do this next</div><h3>${esc(next[0])}</h3><p class="muted" style="margin-top:4px">${esc(next[1])}</p></div>
+    <button class="btn primary" data-act="go" data-to="${next[2]}">${esc(next[3])} →</button>
+  </div>
+  <div class="grid g3" style="margin-top:14px">
+    ${modCard('Get customers', 'Find people who should buy from you. Message them on LinkedIn and email, in your voice.', 'people', 'var(--pink)', 'var(--pink-soft)', 'leads', 'Find buyers')}
+    ${modCard('Raise money', 'Upload your deck. Get feedback, then investors who back companies like yours.', 'rocket', 'var(--lav)', 'var(--lav-soft)', 'investors', 'Find investors')}
+    ${modCard('Meet founders', 'A private founders\' club. Book 1:1s, swap referrals, find partners.', 'hand', 'var(--teal)', 'var(--teal-soft)', 'network', 'Join the club')}
+  </div>
+  <div class="card" style="margin-top:14px">
+    <h3 style="font-size:17px">How it works</h3>
+    <div class="steps" style="margin-top:10px">
+      ${stepRow(icpDone, 'Tell FlareFlo who your ideal customer is')}
+      ${stepRow(leadsDone, 'FlareFlo finds them and explains why each one fits')}
+      ${stepRow(sentDone, 'You approve the messages, so every one still feels personal')}
+      ${stepRow(st.replies > 0, 'Replies land in one place, and you book the meetings')}
+    </div>
+  </div>`;
+}
+const stepRow = (d, t) => `<div class="step ${d ? 'done' : ''}"><span class="tick">${d ? IC.check.replace('stroke-width="2.2"', 'stroke-width="3" width="12" height="12"') : ''}</span><span>${t}</span></div>`;
+const modCard = (t, d, ic, c, bg, to, cta) => `<div class="card mod"><div class="badge" style="color:${c};background:${bg}">${IC[ic]}</div><h3>${t}</h3><p class="muted">${d}</p><div class="grow"></div><div><button class="btn ghost small" data-act="go" data-to="${to}">${cta} →</button></div></div>`;
+
+function head(title, sub, chip, right = '') {
+  return `<div class="head"><div>${chip || ''}<h1>${title}</h1><p>${sub}</p></div>${right}</div>`;
+}
+const eb = (t, c, bg) => `<span class="eyebrow" style="color:${c};background:${bg}">${t}</span>`;
+
+function vICP() {
+  const i = S.icp;
+  const q = (n, label, key, hint, type = 'text', optional) => `<div class="q"><label for="f_${key}"><span class="n">${n}</span>${label}${optional ? '<span class="opt">Optional</span>' : ''}</label>
+    ${type === 'area' ? `<textarea id="f_${key}" data-bind="icp.${key}" rows="2">${esc(i[key])}</textarea>` : `<input id="f_${key}" type="${type}" data-bind="icp.${key}" value="${esc(i[key])}">`}
+    ${hint ? `<span class="hint">${hint}</span>` : ''}</div>`;
+  return `${head('Who do you sell to?', '10 quick answers. FlareFlo uses them to find people and write every message.', eb('Step 1 · Get customers', 'var(--pink)', 'var(--pink-soft)'),
+    `<button class="btn ghost" data-act="draftIcp" ${ui.busy.icp ? 'disabled' : ''}>${spin('icp')} Fill the rest for me</button>`)}
+  <div class="card"><div class="form">
+    ${q(1, 'What do you sell, in one sentence?', 'sell', 'Write it the way you would say it to a friend. Then press "Fill the rest for me".', 'area')}
+    ${q(2, 'Which industries are your best customers in?', 'industries', 'Separate with commas. Example: SaaS, Fintech, Healthcare')}
+    ${q(3, 'Which countries or cities?', 'places', 'Separate with commas.')}
+    <div class="q"><label><span class="n">4</span>How big are their companies? (employees)</label>
+      <div class="pills" role="group" aria-label="Company size">${SIZES.map(s => `<button class="pill ${i.sizes.includes(s) ? 'on' : ''}" data-act="size" data-v="${s}" aria-pressed="${i.sizes.includes(s)}">${s}</button>`).join('')}</div></div>
+    ${q(5, 'Who signs the cheque? (job titles)', 'titles', 'Example: Founder, CEO, Head of Sales')}
+    ${q(6, 'What problem do you solve for them?', 'problem', '', 'area')}
+    ${q(7, 'What shows a company needs you right now?', 'signals', 'Example: just raised money, hiring sales people, new website', 'text', true)}
+    ${q(8, 'Your best proof', 'proof', 'A real result for a real client. FlareFlo uses it in messages.', 'text', true)}
+    ${q(9, 'Who should we never contact?', 'exclude', 'Company names, separated by commas: current clients, competitors.', 'text', true)}
+    ${q(10, 'Where should interested people book a call?', 'cta', 'Your Calendly or booking link.', 'url')}
+  </div></div>
+  <div class="row" style="justify-content:flex-end;margin-top:16px"><button class="btn primary" data-act="go" data-to="leads">Save and find buyers →</button></div>`;
+}
+
+function vLeads() {
+  const leads = S.leads;
+  const sel = ui.sel;
+  const chips = [...splitList(S.icp.titles).slice(0, 3), ...splitList(S.icp.places).slice(0, 2), ...S.icp.sizes.map(s => s + ' people')];
+  return `${head('Find buyers', 'People who match your ideal customer, scored and explained in plain words.', eb('Step 2 · Get customers', 'var(--pink)', 'var(--pink-soft)'),
+    `<button class="btn primary" data-act="findLeads" ${ui.busy.find ? 'disabled' : ''}>${spin('find')} ${leads.some(l => !l.example) ? 'Find more buyers' : 'Find buyers now'}</button>`)}
+  ${exampleBar()}
+  <div class="row" style="margin-bottom:14px"><span class="small muted">Searching for:</span>${chips.map(c => `<span class="chip">${esc(c)}</span>`).join('')}<button class="btn link small" data-act="go" data-to="ideal-customer">Change</button></div>
+  ${leads.length === 0 ? `<div class="empty"><h3>No buyers yet</h3><p>Press "Find buyers now". FlareFlo searches Apollo for people who match your answers, then Claude scores each one.</p><button class="btn primary" data-act="findLeads">Find buyers now</button></div>` : `
+  <div class="toolbar">
+    <div class="row"><span class="small muted">${leads.length} people · ${sel.size} selected</span>
+      <button class="btn link small" data-act="selHot">Select hot and warm</button></div>
+    <div class="row">
+      <button class="btn ghost small" data-act="scoreLeads" ${ui.busy.score ? 'disabled' : ''}>${spin('score')} Re-score</button>
+      <button class="btn primary small" data-act="writeMsgs" ${!sel.size || ui.busy.write ? 'disabled' : ''}>${spin('write')} Write messages for ${sel.size || ''} selected</button>
+    </div>
+  </div>
+  <div class="tablewrap"><table>
+    <thead><tr><th style="width:36px"><input type="checkbox" class="cb" data-act="selAll" aria-label="Select all" ${sel.size && sel.size === leads.length ? 'checked' : ''}></th><th>Person</th><th>Company</th><th>Fit</th><th>Why they fit</th><th>Status</th></tr></thead>
+    <tbody>${leads.map(l => `<tr class="${sel.has(l.id) ? 'sel' : ''}">
+      <td><input type="checkbox" class="cb" data-act="sel" data-id="${l.id}" aria-label="Select ${esc(l.name)}" ${sel.has(l.id) ? 'checked' : ''}></td>
+      <td><div class="nm">${esc(l.name)} ${l.example ? '<span class="chip ex">Example</span>' : ''}</div><div class="sub">${esc(l.title)}</div></td>
+      <td><div>${esc(l.company)}</div><div class="sub">${esc(l.location)}</div></td>
+      <td>${l.score ? `<span class="chip ${l.score}">${l.score}</span>` : '<span class="sub">—</span>'}</td>
+      <td style="max-width:320px">${esc(l.why) || '<span class="sub">Not scored yet</span>'}</td>
+      <td><span class="chip ${l.status === 'new' ? '' : 'ok'}">${({ new: 'New', queued: 'Message ready', sent: 'Contacted', replied: 'Replied' })[l.status] || 'New'}</span></td>
+    </tr>`).join('')}</tbody></table></div>`}
+  <p class="note" style="margin-top:14px">${IC.info}<span>Search uses your Apollo account. Finding someone's email costs 1 Apollo credit, and FlareFlo always asks first.</span></p>`;
+}
+
+function vApprovals() {
+  const kind = ui.tab;
+  const modeKey = kind === 'investor' ? 'investorMode' : 'mode';
+  const mode = S.settings[modeKey];
+  const items = S.queue.filter(q => q.kind === kind);
+  const waiting = items.filter(q => q.status === 'waiting');
+  const done = items.filter(q => q.status !== 'waiting');
+  const c = id => S.queue.filter(q => q.kind === id && q.status === 'waiting').length;
+  const approvedHere = S.approvedInBatch || 0;
+  const modes = [['review', 'Review every message'], ['first10', 'Review first 10, then auto'], ['auto', 'Send all automatically']];
+  let banner = '';
+  if (waiting.length && mode === 'first10' && approvedHere >= 10) banner = `<div class="banner"><span><b>You've approved 10.</b> Happy with how they read? Send the other ${waiting.length} the same way.</span><button class="btn primary small" data-act="sendRest">Send the remaining ${waiting.length}</button></div>`;
+  else if (waiting.length && mode === 'first10') banner = `<div class="banner"><span>Approve ${Math.max(0, 10 - approvedHere)} more by hand. After that, FlareFlo can send the rest for you.</span></div>`;
+  else if (waiting.length && mode === 'auto') banner = `<div class="banner"><span><b>Send all automatically is on.</b> ${waiting.length} message${waiting.length > 1 ? 's are' : ' is'} ready.</span><button class="btn primary small" data-act="sendRest">Send all ${waiting.length} now</button></div>`;
+  return `${head('Approve messages', 'Read them, change anything, then approve. You decide how personal each campaign is.', eb('You stay in control', 'var(--good)', 'var(--good-soft)'))}
+  ${exampleBar()}
+  <div class="tabs" role="tablist">
+    <button class="tab ${kind === 'customer' ? 'on' : ''}" data-act="tab" data-v="customer" role="tab" aria-selected="${kind === 'customer'}">Customers · ${c('customer')}</button>
+    <button class="tab ${kind === 'investor' ? 'on' : ''}" data-act="tab" data-v="investor" role="tab" aria-selected="${kind === 'investor'}">Investors · ${c('investor')}</button>
+  </div>
+  <div class="card" style="margin-bottom:16px;display:flex;justify-content:space-between;align-items:center;gap:14px;flex-wrap:wrap">
+    <div><div style="font-weight:650">How much do you want to review?</div><div class="small muted">${caps.admin ? 'Only the founder or an admin can change this.' : 'Set by your founder or admin.'}${kind === 'investor' ? ' We recommend reviewing every investor email.' : ''}</div></div>
+    <div class="seg" role="radiogroup" aria-label="Review level">${modes.map(([v, l]) => `<button role="radio" aria-checked="${mode === v}" class="${mode === v ? 'on' : ''}" data-act="mode" data-k="${modeKey}" data-v="${v}" ${caps.admin ? '' : 'disabled'}>${l}</button>`).join('')}</div>
+  </div>
+  ${banner}
+  ${waiting.length && caps.admin ? `<div class="toolbar"><span class="small muted">${ui.qSel.size} selected</span><div class="row"><button class="btn link small" data-act="qSelAll">Select all</button><button class="btn ghost small" data-act="approveSel" ${ui.qSel.size ? '' : 'disabled'}>Approve ${ui.qSel.size || ''} selected</button></div></div>` : ''}
+  ${waiting.length ? `<div class="grid">${waiting.map(msgCard).join('')}</div>` :
+    `<div class="empty"><h3>Nothing waiting</h3><p>${kind === 'investor' ? 'Find investors, select the ones you like, and FlareFlo writes a personal email to each.' : 'Find buyers, select the ones you like, and FlareFlo writes the messages.'}</p><button class="btn primary" data-act="go" data-to="${kind === 'investor' ? 'investors' : 'leads'}">${kind === 'investor' ? 'Find investors' : 'Find buyers'}</button></div>`}
+  ${done.length ? `<div style="margin-top:22px"><button class="btn link" data-act="toggleDone">${ui.showDone ? 'Hide' : 'Show'} done (${done.length})</button>
+    ${ui.showDone ? `<div class="done-list" style="margin-top:8px">${done.map(q => `<div class="done-item"><span><b>${esc(q.name)}</b> · ${esc(q.company)}</span><span class="row">${doneChip(q)}${q.viewUrl ? `<a class="small" href="${esc(q.viewUrl)}" target="_blank" rel="noopener">Open in Gmail</a>` : ''}</span></div>`).join('')}</div>` : ''}</div>` : ''}`;
+}
+const doneChip = q => ({ sent: '<span class="chip ok">Sent from Gmail</span>', drafted: '<span class="chip ok">Saved to Gmail drafts</span>', approved: '<span class="chip ok">Approved</span>', skipped: '<span class="chip">Skipped</span>' })[q.status] || '';
+function msgCard(q) {
+  const col = q.kind === 'investor' ? ['var(--lav)', 'var(--lav-soft)'] : ['var(--pink)', 'var(--pink-soft)'];
+  const len = (q.note || '').length;
+  const label = S.settings.onApprove === 'send' ? 'Approve and send' : 'Approve and save to Gmail';
+  return `<article class="card msg" aria-label="Message to ${esc(q.name)}">
+    <div class="who" style="justify-content:space-between;flex-wrap:wrap">
+      <div class="row" style="flex-wrap:nowrap">${caps.admin ? `<input type="checkbox" class="cb" data-act="qSel" data-id="${q.id}" aria-label="Select message to ${esc(q.name)}" ${ui.qSel.has(q.id) ? 'checked' : ''}>` : ''}
+        <span class="av" style="color:${col[0]};background:${col[1]}">${esc(initials(q.name))}</span>
+        <div><div style="font-weight:650">${esc(q.name)} ${q.example ? '<span class="chip ex">Example</span>' : ''}</div><div class="small muted">${esc(q.title)}${q.title && q.company ? ' · ' : ''}${esc(q.company)}</div></div></div>
+      <div class="row">${q.fit ? `<span class="chip ${esc(q.fit)}">${esc(q.fit)}</span>` : ''}<span class="chip ${q.kind === 'investor' ? 'inv' : 'cus'}">${q.kind === 'investor' ? 'Investor' : 'Customer'}</span></div>
+    </div>
+    ${q.why ? `<p class="why">Why: ${esc(q.why)}</p>` : ''}
+    ${q.kind === 'customer' ? `<div class="field"><div class="lab"><span>LinkedIn note</span><span class="cnt ${len > 300 ? 'over' : ''}">${len}/300</span></div>
+      <textarea rows="2" data-q="${q.id}" data-f="note" aria-label="LinkedIn note">${esc(q.note)}</textarea>
+      <div class="row"><button class="btn soft small" data-act="copyNote" data-id="${q.id}">Copy note</button>${q.linkedin ? `<a class="btn link small" href="${esc(q.linkedin)}" target="_blank" rel="noopener">Open their LinkedIn</a>` : ''}<span class="small muted">Direct LinkedIn sending arrives with FlareFlo Connect.</span></div></div>` : ''}
+    <div class="field"><div class="lab"><span>Email</span><span class="cnt">${q.to ? esc(q.to) : 'No email yet'}</span></div>
+      <input type="text" data-q="${q.id}" data-f="subject" value="${esc(q.subject)}" aria-label="Email subject">
+      <textarea rows="7" data-q="${q.id}" data-f="body" aria-label="Email body">${esc(q.body)}</textarea>
+      ${!q.to ? `<div class="row"><button class="btn soft small" data-act="findEmail" data-id="${q.id}" ${ui.busy['em' + q.id] ? 'disabled' : ''}>${spin('em' + q.id)} Find their email (1 Apollo credit)</button><span class="small muted">or type it:</span><input type="email" style="max-width:240px" placeholder="name@company.com" data-q="${q.id}" data-f="to" aria-label="Email address"></div>` : ''}
+    </div>
+    <div class="acts"><button class="btn ghost small" data-act="skip" data-id="${q.id}">Skip</button>
+      <button class="btn primary" data-act="approve" data-id="${q.id}" ${ui.busy['ap' + q.id] ? 'disabled' : ''}>${spin('ap' + q.id)} ${q.to ? label : 'Approve (LinkedIn only)'}</button></div>
+  </article>`;
+}
+
+function vInbox() {
+  const r = S.replies;
+  return `${head('Replies', 'Everyone who wrote back, sorted so you know who to call first.', eb('From your Gmail', 'var(--peach)', 'var(--peach-soft)'),
+    `<button class="btn primary" data-act="loadReplies" ${ui.busy.inbox ? 'disabled' : ''}>${spin('inbox')} Check for replies</button>`)}
+  ${S.repliesAt ? `<p class="small muted" style="margin-bottom:12px">Checked ${new Date(S.repliesAt).toLocaleString()} · ${esc(S.repliesScope)}</p>` : ''}
+  ${r.length ? `<div class="grid">${r.map((m, i) => `<div class="card" style="display:grid;gap:8px">
+      <div class="row" style="justify-content:space-between"><div><b>${esc(m.from)}</b> <span class="small muted">${esc(m.date)}</span></div>${m.tag ? `<span class="chip ${m.tag === 'interested' ? 'hot' : m.tag === 'not now' ? 'warm' : ''}">${esc(m.tag)}</span>` : ''}</div>
+      <div style="font-weight:600">${esc(m.subject)}</div><p class="muted">${esc(m.snippet)}</p>
+      <div class="row">${m.viewUrl ? `<a class="btn ghost small" href="${esc(m.viewUrl)}" target="_blank" rel="noopener">Reply in Gmail</a>` : ''}
+        <button class="btn soft small" data-act="toZoho" data-i="${i}" ${ui.busy['z' + i] ? 'disabled' : ''}>${spin('z' + i)} ${m.inCrm ? 'Saved in Zoho CRM' : 'Save to Zoho CRM'}</button></div></div>`).join('')}</div>` :
+    `<div class="empty"><h3>No replies yet</h3><p>Press "Check for replies". FlareFlo looks in your Gmail for answers from the people you contacted, then sorts them: interested, not now, or not interested.</p></div>`}`;
+}
+
+function vInvestors() {
+  const p = S.iip, d = S.deck, inv = S.investors;
+  const q = (label, key, hint) => `<div class="q"><label for="i_${key}">${label}</label><input id="i_${key}" type="text" data-bind="iip.${key}" value="${esc(p[key])}">${hint ? `<span class="hint">${hint}</span>` : ''}</div>`;
+  return `${head('Raise money', 'Investors who back companies like yours, and a plain reason why each one fits.', eb('Find investors', 'var(--lav)', 'var(--lav-soft)'))}
+  <div class="grid g2" style="align-items:start">
+    <div class="card"><h3 style="margin-bottom:14px">About your raise</h3><div class="form">
+      ${q('Company', 'company')}
+      <div class="q"><label for="i_what">What you do, and for whom</label><textarea id="i_what" rows="2" data-bind="iip.what">${esc(p.what)}</textarea></div>
+      ${q('Sector', 'sector', 'Separate with commas.')}
+      <div class="grid g2">${q('Stage', 'stage')}${q('Raising', 'raising')}</div>
+      <div class="grid g2">${q('Based in', 'location')}${q('Cheque size per investor', 'cheque')}</div>
+      ${q('Investor type', 'type')}
+      <div class="q"><label for="i_traction">Traction <span class="opt">Optional</span></label><input id="i_traction" type="text" data-bind="iip.traction" value="${esc(p.traction)}" placeholder="Monthly revenue, growth, users, big customers"></div>
+    </div></div>
+    <div class="grid">
+      <div class="card"><h3>Your pitch deck</h3><p class="small muted" style="margin:4px 0 12px">Upload a PDF. Claude reads it and tells you what to fix before investors see it.</p>
+        <label class="drop" for="deckFile"><b>${d && d.name ? esc(d.name) : 'Choose your deck (PDF)'}</b><div class="small muted">${d && d.text ? `${d.text.length.toLocaleString()} characters read` : 'Stays in this page; only the text is sent to Claude.'}</div></label>
+        <input id="deckFile" type="file" accept="application/pdf" hidden>
+        <div class="row" style="margin-top:12px"><button class="btn primary small" data-act="checkDeck" ${!(d && d.text) || ui.busy.deck ? 'disabled' : ''}>${spin('deck')} Check my deck</button></div>
+        ${d && d.fb ? `<div style="margin-top:16px;display:grid;gap:10px;border-top:1px solid var(--line);padding-top:14px">
+          <div class="row"><span class="score">${esc(d.fb.score)}<span style="font-size:18px;color:var(--muted)">/10</span></span><p>${esc(d.fb.oneLine)}</p></div>
+          <div><b class="small">What works</b><ul class="clean small">${(d.fb.strengths || []).map(s => `<li>${esc(s)}</li>`).join('')}</ul></div>
+          <div><b class="small">Fix before sending</b><ul class="clean small">${(d.fb.fixes || []).map(s => `<li>${esc(s)}</li>`).join('')}</ul></div></div>` : ''}
+      </div>
+      <div class="card next" style="background:var(--lav-soft);border-color:#E3DCFD"><div><h3>Find investors</h3><p class="small muted" style="margin-top:4px">Partners at funds and angel groups that back your sector, from your Apollo account.</p></div>
+        <button class="btn primary" style="background:var(--lav)" data-act="findInvestors" ${ui.busy.inv ? 'disabled' : ''}>${spin('inv')} Find investors</button></div>
+    </div>
+  </div>
+  ${inv.length ? `<div style="margin-top:22px"><div class="toolbar"><h3 style="font-size:20px">${inv.length} investors</h3>
+    <div class="row"><span class="small muted">${ui.invSel.size} selected</span><button class="btn primary small" style="background:var(--lav)" data-act="writeInv" ${!ui.invSel.size || ui.busy.winv ? 'disabled' : ''}>${spin('winv')} Write emails for ${ui.invSel.size || ''} selected</button></div></div>
+    <div class="tablewrap"><table><thead><tr><th style="width:36px"></th><th>Investor</th><th>Firm</th><th>Fit</th><th>Why they fit</th></tr></thead><tbody>
+    ${inv.map(l => `<tr class="${ui.invSel.has(l.id) ? 'sel' : ''}"><td><input type="checkbox" class="cb" data-act="invSel" data-id="${l.id}" aria-label="Select ${esc(l.name)}" ${ui.invSel.has(l.id) ? 'checked' : ''}></td>
+      <td><div class="nm">${esc(l.name)}</div><div class="sub">${esc(l.title)}</div></td><td><div>${esc(l.company)}</div><div class="sub">${esc(l.location)}</div></td>
+      <td>${l.fit ? `<span class="chip ${esc(l.fit)}">${esc(l.fit)}</span>` : '—'}</td><td style="max-width:340px">${esc(l.why) || '<span class="sub">Not scored yet</span>'}</td></tr>`).join('')}
+    </tbody></table></div></div>` : ''}
+  <p class="note" style="margin-top:14px">${IC.info}<span>FlareFlo never sends your deck to anyone automatically. Every investor email waits for your OK.</span></p>`;
+}
+
+function vNetwork() {
+  const me = net.founders.find(f => f.id === caps.uid);
+  if (!caps.db || !caps.uid) return `${head('Meet founders', 'A private founders\' club. One seat per business category.', eb('Founder network', 'var(--teal)', 'var(--teal-soft)'))}
+    <div class="empty"><h3>Opens when you're signed in on claude.ai</h3><p>The founder network is shared between everyone you share FlareFlo with. Open this page on claude.ai to join.</p></div>`;
+  const incoming = [];
+  for (const d of net.intros) for (const r of (d.requests || [])) if (r.to === caps.uid) incoming.push({ from: d.id, ...r });
+  const others = net.founders.filter(f => f.id !== caps.uid);
+  const f = me || { name: '', company: '', city: 'Bengaluru', category: '', offer: '', ask: '', calendar: S.settings.calendar, linkedin: '' };
+  return `${head('Meet founders', 'A private founders\' club. Book 1:1s, swap referrals, find partners. One seat per business category.', eb('Founder network', 'var(--teal)', 'var(--teal-soft)'))}
+  <div class="grid g2" style="align-items:start">
+    <div class="card"><h3 style="margin-bottom:4px">${me ? 'Your founder card' : 'Join the club'}</h3><p class="small muted" style="margin-bottom:14px">Other founders see this card.</p>
+      <form class="form" id="joinForm">
+        <div class="grid g2"><div class="q"><label for="n_name">Your name</label><input id="n_name" name="name" type="text" value="${esc(f.name)}" required></div>
+        <div class="q"><label for="n_company">Company</label><input id="n_company" name="company" type="text" value="${esc(f.company)}" required></div></div>
+        <div class="grid g2"><div class="q"><label for="n_city">City</label><input id="n_city" name="city" type="text" value="${esc(f.city)}"></div>
+        <div class="q"><label for="n_cat">Business category</label><input id="n_cat" name="category" type="text" value="${esc(f.category)}" placeholder="e.g. B2B marketing agency" required></div></div>
+        <div class="q"><label for="n_offer">I can help others with</label><input id="n_offer" name="offer" type="text" value="${esc(f.offer)}"></div>
+        <div class="q"><label for="n_ask">I'm looking for</label><input id="n_ask" name="ask" type="text" value="${esc(f.ask)}" placeholder="Customers, a co-founder, an investor, a partner…"></div>
+        <div class="q"><label for="n_cal">Booking link for 1:1s</label><input id="n_cal" name="calendar" type="url" value="${esc(f.calendar)}"></div>
+        <div><button class="btn primary" type="submit" style="background:var(--teal)">${me ? 'Update my card' : 'Join the club'}</button></div>
+      </form></div>
+    <div class="grid">
+      ${incoming.length ? `<div class="card" style="border-color:#BFE6DC;background:var(--teal-soft)"><h3>1:1 requests for you</h3><div class="grid" style="margin-top:10px">
+        ${incoming.map(r => { const who = net.founders.find(x => x.id === r.from) || {}; return `<div class="done-item" style="background:#fff"><span><b>${esc(who.name || 'A founder')}</b> · ${esc(who.company || '')}<br><span class="small muted">${esc(r.note)}</span></span>${who.calendar ? `<a class="btn ghost small" href="${esc(who.calendar)}" target="_blank" rel="noopener">Book with them</a>` : ''}</div>`; }).join('')}</div></div>` : ''}
+      <div class="card"><h3>Founders in the club</h3><p class="small muted" style="margin:2px 0 12px">${others.length ? 'Ask anyone for a 20-minute 1:1.' : 'Nobody else has joined yet. Share FlareFlo with founders you know from its Share menu.'}</p>
+        <div class="grid" id="netList">${others.map(o => `<div class="done-item"><span class="row" style="flex-wrap:nowrap"><span class="av" style="color:var(--teal);background:var(--teal-soft)">${esc(initials(o.name))}</span>
+          <span><b>${esc(o.name)}</b> · ${esc(o.company)}<br><span class="small muted">${esc(o.category)}${o.city ? ' · ' + esc(o.city) : ''}</span>${o.offer ? `<br><span class="small">Helps with: ${esc(o.offer)}</span>` : ''}${o.ask ? `<br><span class="small">Looking for: ${esc(o.ask)}</span>` : ''}</span></span>
+          <button class="btn ghost small" data-act="askIntro" data-id="${esc(o.id)}" ${me ? '' : 'disabled title="Join first"'}>Ask for a 1:1</button></div>`).join('')}</div></div>
+    </div>
+  </div>`;
+}
+
+function vSetup() {
+  const s = S.settings;
+  return `${head('Settings', 'How FlareFlo sends, and what it signs your messages with.', '')}
+  <div class="grid g2" style="align-items:start">
+    <div class="card"><div class="form">
+      <div class="q"><label for="s_name">Sign messages as</label><input id="s_name" type="text" data-bind="settings.senderName" value="${esc(s.senderName)}"></div>
+      <div class="q"><label for="s_cal">Booking link</label><input id="s_cal" type="url" data-bind="settings.calendar" value="${esc(s.calendar)}"></div>
+      <div class="q"><label>When you approve an email</label>
+        <div class="seg" role="radiogroup" aria-label="When you approve">
+          <button role="radio" aria-checked="${s.onApprove === 'draft'}" class="${s.onApprove === 'draft' ? 'on' : ''}" data-act="setApprove" data-v="draft">Save to Gmail drafts</button>
+          <button role="radio" aria-checked="${s.onApprove === 'send'}" class="${s.onApprove === 'send' ? 'on' : ''}" data-act="setApprove" data-v="send">Send right away</button></div>
+        <span class="hint">Drafts let you send from Gmail yourself. "Send right away" sends from your Gmail the moment you approve.</span></div>
+    </div></div>
+    <div class="card"><h3>Your data</h3><p class="small muted" style="margin:6px 0 14px">Your leads, messages and answers are saved privately to your account${caps.db && caps.uid ? '' : ' (in this browser until you open FlareFlo on claude.ai)'}.</p>
+      <div class="row"><button class="btn ghost small" data-act="clearLeads">Clear all leads and messages</button><button class="btn ghost small" data-act="resetAll">Start over with examples</button></div></div>
+  </div>`;
+}
+
+function render() {
+  renderSide();
+  const v = view();
+  const V = { home: vHome, 'ideal-customer': vICP, leads: vLeads, approvals: vApprovals, inbox: vInbox, investors: vInvestors, network: vNetwork, setup: vSetup }[v];
+  $('#view').innerHTML = V();
+}
+
+/* ---------- actions ---------- */
+function clearExamples() {
+  S.leads = S.leads.filter(l => !l.example);
+  S.queue = S.queue.filter(q => !q.example);
+  S.examples = false; S.approvedInBatch = 0;
+  ui.sel.clear(); ui.qSel.clear();
+}
+const ACT = {
+  go: d => { location.hash = d.to; },
+  clearExamples: () => { clearExamples(); save(); render(); toast('Examples cleared. Start with "Who you sell to".'); },
+  size: d => { const a = S.icp.sizes; const i = a.indexOf(d.v); i >= 0 ? a.splice(i, 1) : a.push(d.v); save(); render(); },
+  tab: d => { ui.tab = d.v; ui.qSel.clear(); render(); },
+  toggleDone: () => { ui.showDone = !ui.showDone; render(); },
+  mode: d => { S.settings[d.k] = d.v; S.approvedInBatch = 0; save(); render(); },
+  setApprove: d => { S.settings.onApprove = d.v; save(); render(); },
+  sel: d => { ui.sel.has(d.id) ? ui.sel.delete(d.id) : ui.sel.add(d.id); render(); },
+  selAll: () => { if (ui.sel.size === S.leads.length) ui.sel.clear(); else S.leads.forEach(l => ui.sel.add(l.id)); render(); },
+  selHot: () => { ui.sel = new Set(S.leads.filter(l => (l.score === 'hot' || l.score === 'warm') && l.status === 'new').map(l => l.id)); render(); },
+  invSel: d => { ui.invSel.has(d.id) ? ui.invSel.delete(d.id) : ui.invSel.add(d.id); render(); },
+  qSel: d => { ui.qSel.has(d.id) ? ui.qSel.delete(d.id) : ui.qSel.add(d.id); render(); },
+  qSelAll: () => { S.queue.filter(q => q.kind === ui.tab && q.status === 'waiting').forEach(q => ui.qSel.add(q.id)); render(); },
+
+  async draftIcp() {
+    if (!S.icp.sell.trim()) return toast('Write one sentence about what you sell first.', true);
+    busy('icp', true);
+    try {
+      const r = await ai(`You help a founder define their ideal customer for B2B outreach. They sell: "${S.icp.sell}".
+Suggest short, plain answers. Return only JSON: {"industries":"comma list, max 4","places":"comma list of countries or cities, max 4","titles":"comma list of buyer job titles, max 4","problem":"one plain sentence","signals":"3 buying signals separated by semicolons"}`);
+      for (const k of ['industries', 'places', 'titles', 'problem', 'signals']) if (r && r[k]) S.icp[k] = String(r[k]);
+      if (S.examples) { S.leads = S.leads.filter(l => !l.example); S.queue = S.queue.filter(q => !q.example); S.examples = false; }
+      save(); toast('Filled in. Check each answer and change anything.');
+    } catch (e) { toast(aiMsg(e), true); }
+    busy('icp', false);
+  },
+
+  async findLeads() {
+    const i = S.icp;
+    if (!i.titles.trim()) { location.hash = 'ideal-customer'; return toast('Add the job titles you sell to first.', true); }
+    busy('find', true);
+    try {
+      const input = { person_titles: splitList(i.titles), per_page: 25, page: 1 };
+      if (splitList(i.places).length) input.person_locations = splitList(i.places);
+      if (i.sizes.length) input.organization_num_employees_ranges = i.sizes.map(s => s.replace('-', ','));
+      if (splitList(i.industries).length) input.q_organization_keyword_tags = splitList(i.industries);
+      const p = await call('apollo', 'apollo_mixed_people_api_search', input);
+      const ex = splitList(i.exclude).map(x => x.toLowerCase());
+      let found = pickArray(p, ['people', 'contacts', 'results']).map(personFrom)
+        .filter(l => !ex.some(x => l.company.toLowerCase().includes(x)))
+        .filter(l => !S.leads.some(o => (l.apolloId && o.apolloId === l.apolloId) || (o.name === l.name && o.company === l.company)));
+      if (S.examples) clearExamples();
+      S.leads = [...found, ...S.leads].slice(0, 200);
+      save();
+      toast(found.length ? `Found ${found.length} new people. Scoring them now…` : 'No new matches. Try more titles, places or company sizes.');
+      busy('find', false);
+      if (found.length && caps.sample) await ACT.scoreLeads(found);
+    } catch (e) { toast(mcpMsg(e, SV.apollo), true); busy('find', false); }
+  },
+
+  async scoreLeads(subset) {
+    const list = (Array.isArray(subset) ? subset : S.leads).filter(l => !l.example).slice(0, 40);
+    if (!list.length) return toast('No real leads to score yet.', true);
+    busy('score', true);
+    try {
+      const r = await ai(`Score B2B leads for fit with this ideal customer. Use only the data given; never invent facts.
+Ideal customer: sells "${S.icp.sell}"; industries ${S.icp.industries}; places ${S.icp.places}; company sizes ${S.icp.sizes.join(', ')}; buyer titles ${S.icp.titles}; buying signals: ${S.icp.signals}.
+Leads: ${JSON.stringify(list.map(l => ({ id: l.id, title: l.title, company: l.company, location: l.location })))}
+Return only JSON: {"scores":[{"id":"","score":"hot|warm|cold","why":"one plain sentence, max 16 words"}]}`);
+      for (const s of (r && r.scores) || []) { const l = S.leads.find(x => x.id === s.id); if (l) { l.score = ['hot', 'warm', 'cold'].includes(s.score) ? s.score : 'warm'; l.why = s.why || ''; } }
+      const rank = { hot: 0, warm: 1, cold: 2, '': 3 };
+      S.leads.sort((a, b) => (rank[a.score || ''] - rank[b.score || '']));
+      save(); toast('Scored. Hot and warm leads are at the top.');
+    } catch (e) { toast(aiMsg(e), true); }
+    busy('score', false);
+  },
+
+  async writeMsgs() {
+    const list = S.leads.filter(l => ui.sel.has(l.id));
+    if (!list.length) return;
+    busy('write', true);
+    try {
+      const s = S.settings, out = [];
+      for (let k = 0; k < list.length; k += 8) {
+        const chunk = list.slice(k, k + 8);
+        const r = await ai(`You write outreach for ${s.senderName || 'the founder'}, whose company: ${S.icp.sell}
+Problem they solve: ${S.icp.problem}. Proof (use only if it fits): ${S.icp.proof || 'none'}. Booking link: ${s.calendar || S.icp.cta}.
+For each lead write:
+- note: a LinkedIn connection note. Warm, specific to the person, no pitch, no links, under 260 characters.
+- subject: an email subject, max 6 words.
+- body: a plain-text email under 110 words. Line 1: something specific about their company or role, using only the facts given (never invent numbers, news or events). Then the problem as it applies to them. Then exactly "I thought it's best to be direct." Then "I genuinely think we can help with <their problem>, and I already have a plan." Then ask for a 20-minute call at the booking link. Sign off with "${(s.senderName || '').split(' ')[0] || 'Thanks'}".
+Plain words, short sentences, no buzzwords, no emojis.
+Leads: ${JSON.stringify(chunk.map(l => ({ id: l.id, name: l.name, title: l.title, company: l.company, location: l.location, why_they_fit: l.why })))}
+Return only JSON: {"messages":[{"id":"","note":"","subject":"","body":""}]}`);
+        out.push(...((r && r.messages) || []));
+      }
+      let n = 0;
+      for (const m of out) {
+        const l = S.leads.find(x => x.id === m.id); if (!l) continue;
+        S.queue.unshift({ id: uid(), kind: 'customer', leadId: l.id, apolloId: l.apolloId, name: l.name, title: l.title, company: l.company, domain: l.domain, fit: l.score, why: l.why, to: l.email || '', linkedin: l.linkedin, note: m.note || '', subject: m.subject || '', body: m.body || '', status: 'waiting' });
+        l.status = 'queued'; n++;
+      }
+      ui.sel.clear(); save();
+      toast(`${n} messages written. They're waiting for your OK.`);
+      ui.tab = 'customer'; location.hash = 'approvals';
+    } catch (e) { toast(aiMsg(e), true); }
+    busy('write', false);
+  },
+
+  copyNote: async (d, el) => {
+    const q = S.queue.find(x => x.id === d.id);
+    try { await navigator.clipboard.writeText(q.note); toast('Copied. Paste it into your LinkedIn invite.'); }
+    catch (e) { const ta = el.closest('.field').querySelector('textarea'); ta.focus(); ta.select(); toast('Selected. Press Ctrl+C or Cmd+C to copy.'); }
+  },
+
+  async findEmail(d) {
+    const q = S.queue.find(x => x.id === d.id); if (!q) return;
+    const ok = await ask({ title: `Find ${q.name}'s email?`, text: 'This uses 1 Apollo credit. No charge if Apollo can\'t find it.', ok: 'Find email' });
+    if (!ok) return;
+    busy('em' + q.id, true);
+    try {
+      const input = q.apolloId ? { id: q.apolloId } : { name: q.name, organization_name: q.company, ...(q.domain ? { domain: q.domain } : {}) };
+      const p = await call('apollo', 'apollo_people_match', input);
+      const person = (p && (p.person || p.contact)) || p || {};
+      const email = person.email && !/not_unlocked|email_not/i.test(person.email) ? person.email : '';
+      if (email) { q.to = email; const l = S.leads.find(x => x.id === q.leadId); if (l) l.email = email; save(); toast(`Found ${email}`); }
+      else toast('Apollo has no email for this person. You can still use the LinkedIn note.', true);
+    } catch (e) { toast(mcpMsg(e, SV.apollo), true); }
+    busy('em' + q.id, false);
+  },
+
+  skip: d => { const q = S.queue.find(x => x.id === d.id); if (q) { q.status = 'skipped'; const l = S.leads.find(x => x.id === q.leadId); if (l) l.status = 'new'; ui.qSel.delete(q.id); save(); render(); } },
+  approve: async d => { await approveOne(d.id, true); render(); },
+  async approveSel() {
+    const ids = [...ui.qSel];
+    const sending = S.settings.onApprove === 'send';
+    const ok = await ask({ title: `Approve ${ids.length} message${ids.length > 1 ? 's' : ''}?`, text: sending ? 'Emails with an address will be sent from your Gmail now.' : 'Emails with an address will be saved to your Gmail drafts.', ok: 'Approve' });
+    if (!ok) return;
+    await runBatch(ids);
+  },
+  async sendRest() {
+    const ids = S.queue.filter(q => q.kind === ui.tab && q.status === 'waiting').map(q => q.id);
+    const sending = S.settings.onApprove === 'send';
+    const ok = await ask({ title: `${sending ? 'Send' : 'Approve'} ${ids.length} message${ids.length > 1 ? 's' : ''}?`, text: sending ? 'Each email with an address goes out from your Gmail now. People without an email are approved for LinkedIn only.' : 'Each email is saved to your Gmail drafts, ready to send.', ok: sending ? 'Send them' : 'Approve all' });
+    if (!ok) return;
+    await runBatch(ids);
+  },
+
+  async loadReplies() {
+    busy('inbox', true);
+    try {
+      const emails = [...new Set(S.queue.filter(q => q.to && !q.example && ['sent', 'drafted'].includes(q.status)).map(q => q.to))].slice(0, 30);
+      const query = emails.length ? `from:(${emails.join(' OR ')}) newer_than:60d` : 'in:inbox newer_than:7d category:primary -from:me';
+      S.repliesScope = emails.length ? `Replies from the ${emails.length} people you emailed` : 'Your primary inbox, last 7 days (no one emailed through FlareFlo yet)';
+      const p = await call('gmail', 'search_threads', { query, pageSize: 20, view: 'THREAD_VIEW_SUMMARY' });
+      const threads = pickArray(p, ['threads']);
+      S.replies = threads.map(t => { const m = (t.messages || [])[0] || {}; return { id: t.id || uid(), from: m.sender || m.from || '', subject: m.subject || '(no subject)', snippet: m.snippet || '', date: m.date ? new Date(m.date).toLocaleDateString() : '', viewUrl: t.viewUrl || m.viewUrl || '', tag: '' }; });
+      S.repliesAt = Date.now();
+      if (S.replies.length && caps.sample) {
+        try {
+          const r = await ai(`Tag each email reply to a sales or investor outreach message. Return only JSON: {"tags":[{"id":"","tag":"interested|not now|not interested|out of office|referral|other"}]}
+Replies: ${JSON.stringify(S.replies.map(x => ({ id: x.id, subject: x.subject, text: x.snippet })))}`);
+          for (const t of (r && r.tags) || []) { const x = S.replies.find(y => y.id === t.id); if (x) x.tag = t.tag; }
+          const rank = { interested: 0, referral: 1, 'not now': 2 };
+          S.replies.sort((a, b) => (rank[a.tag] ?? 5) - (rank[b.tag] ?? 5));
+        } catch (e) { /* tags are optional */ }
+      }
+      for (const x of S.replies) { const q = S.queue.find(y => y.to && x.from.toLowerCase().includes(y.to.toLowerCase())); if (q) { const l = S.leads.find(z => z.id === q.leadId); if (l) l.status = 'replied'; } }
+      save(); toast(S.replies.length ? `${S.replies.length} conversation${S.replies.length > 1 ? 's' : ''} found.` : 'No replies yet. Check again later.');
+    } catch (e) { toast(mcpMsg(e, SV.gmail), true); }
+    busy('inbox', false);
+  },
+
+  async toZoho(d) {
+    const m = S.replies[+d.i]; if (!m || m.inCrm) return;
+    const email = (m.from.match(/[\w.+-]+@[\w-]+\.[\w.-]+/) || [''])[0];
+    const q = S.queue.find(y => y.to && email && y.to.toLowerCase() === email.toLowerCase());
+    const name = q ? q.name : m.from.replace(/<.*>/, '').trim() || email;
+    const parts = name.split(' ');
+    busy('z' + d.i, true);
+    try {
+      await call('zoho', 'createRecords', { path_variables: { module: 'Leads' }, body: { data: [{ First_Name: parts.length > 1 ? parts[0] : '', Last_Name: parts.length > 1 ? parts.slice(1).join(' ') : parts[0] || 'Unknown', Company: (q && q.company) || 'Unknown', Email: email || undefined, Designation: (q && q.title) || undefined, Description: `Added from FlareFlo. Reply: ${m.subject}` }], trigger: [] } });
+      m.inCrm = true; save(); toast(`${name} saved to Zoho CRM.`);
+    } catch (e) { toast(mcpMsg(e, SV.zoho), true); }
+    busy('z' + d.i, false);
+  },
+
+  async checkDeck() {
+    const d = S.deck; if (!d || !d.text) return;
+    busy('deck', true);
+    try {
+      const r = await ai(`You are an experienced seed investor reviewing a startup pitch deck. Be direct and kind, in plain words.
+Company notes: ${JSON.stringify(S.iip)}
+Deck text: """${d.text.slice(0, 14000)}"""
+Return only JSON: {"score": 1-10 integer, "oneLine":"one sentence verdict", "strengths":["3 short points"], "fixes":["3 short, specific fixes"]}`);
+      d.fb = { score: r.score, oneLine: r.oneLine, strengths: r.strengths || [], fixes: r.fixes || [] };
+      save(); toast('Deck checked.');
+    } catch (e) { toast(aiMsg(e), true); }
+    busy('deck', false);
+  },
+
+  async findInvestors() {
+    const p = S.iip;
+    busy('inv', true);
+    try {
+      const input = { person_titles: ['Partner', 'General Partner', 'Managing Partner', 'Principal', 'Angel Investor'], q_organization_keyword_tags: ['venture capital', ...splitList(p.sector).slice(0, 3)], per_page: 25, page: 1 };
+      if (p.location) input.person_locations = splitList(p.location);
+      const r = await call('apollo', 'apollo_mixed_people_api_search', input);
+      const found = pickArray(r, ['people', 'contacts', 'results']).map(personFrom).filter(l => !S.investors.some(o => o.apolloId && o.apolloId === l.apolloId));
+      S.investors = [...found, ...S.investors].slice(0, 100);
+      save(); busy('inv', false);
+      if (!found.length) return toast('No new investors found. Try a broader sector or location.');
+      toast(`Found ${found.length} investors. Checking fit…`);
+      if (caps.sample) {
+        busy('inv', true);
+        try {
+          const f = await ai(`A startup is raising money. Startup: ${JSON.stringify(p)}. Deck summary: ${S.deck && S.deck.fb ? S.deck.fb.oneLine : 'not given'}.
+Rate how well each investor fits, using only the data given (title, firm, location). Do not invent portfolio companies or deals.
+Investors: ${JSON.stringify(found.slice(0, 40).map(l => ({ id: l.id, title: l.title, firm: l.company, location: l.location })))}
+Return only JSON: {"investors":[{"id":"","fit":"strong|good|maybe","why":"one plain sentence, max 16 words"}]}`);
+          for (const x of (f && f.investors) || []) { const l = S.investors.find(y => y.id === x.id); if (l) { l.fit = x.fit; l.why = x.why; } }
+          const rank = { strong: 0, good: 1, maybe: 2 };
+          S.investors.sort((a, b) => (rank[a.fit] ?? 3) - (rank[b.fit] ?? 3));
+          save();
+        } catch (e) { toast(aiMsg(e), true); }
+        busy('inv', false);
+      }
+    } catch (e) { toast(mcpMsg(e, SV.apollo), true); busy('inv', false); }
+  },
+
+  async writeInv() {
+    const list = S.investors.filter(l => ui.invSel.has(l.id));
+    if (!list.length) return;
+    busy('winv', true);
+    try {
+      const s = S.settings, p = S.iip;
+      const r = await ai(`Write short, personal investor outreach emails for ${s.senderName || 'the founder'} of ${p.company}.
+Startup: ${p.what}. Sector: ${p.sector}. Stage: ${p.stage}. Raising: ${p.raising}. Traction: ${p.traction || 'not given'}. Deck verdict: ${S.deck && S.deck.fb ? S.deck.fb.oneLine : 'not given'}.
+For each investor: subject (max 7 words) and body (plain text, under 120 words): why this firm and person (use only their title and firm; never invent portfolio companies or quotes), what the company does, traction if given, the ask, and offer to send the deck. Sign off with "${(s.senderName || '').split(' ')[0] || 'Thanks'}". Plain words, no hype, no emojis.
+Investors: ${JSON.stringify(list.map(l => ({ id: l.id, name: l.name, title: l.title, firm: l.company })))}
+Return only JSON: {"messages":[{"id":"","subject":"","body":""}]}`);
+      let n = 0;
+      for (const m of (r && r.messages) || []) {
+        const l = S.investors.find(x => x.id === m.id); if (!l) continue;
+        S.queue.unshift({ id: uid(), kind: 'investor', leadId: l.id, apolloId: l.apolloId, name: l.name, title: l.title, company: l.company, domain: l.domain, fit: l.fit, why: l.why, to: l.email || '', linkedin: l.linkedin, note: '', subject: m.subject || '', body: m.body || '', status: 'waiting' });
+        n++;
+      }
+      ui.invSel.clear(); save();
+      toast(`${n} investor emails written. They're waiting for your OK.`);
+      ui.tab = 'investor'; location.hash = 'approvals';
+    } catch (e) { toast(aiMsg(e), true); }
+    busy('winv', false);
+  },
+
+  async askIntro(d) {
+    const who = net.founders.find(f => f.id === d.id); if (!who) return;
+    const note = await ask({ title: `Ask ${who.name} for a 1:1`, text: 'Add a short note so they know why you want to meet.', ok: 'Send request', input: `Hi ${who.name.split(' ')[0]}, I'd love 20 minutes to swap notes on ${who.category || 'what you are building'}.` });
+    if (note === false) return;
+    try {
+      const ref = caps.db.doc('intros/' + caps.uid);
+      const cur = await ref.get();
+      const reqs = (cur.exists && Array.isArray(cur.data().requests)) ? cur.data().requests.slice(-40) : [];
+      reqs.push({ to: who.id, note: String(note).slice(0, 400), at: Date.now() });
+      await ref.set({ requests: reqs });
+      toast(`Request sent to ${who.name}. They'll see it on their Meet founders page.`);
+    } catch (e) { toast('Could not send the request. You may need Contributor access to this page.', true); }
+  },
+
+  clearLeads: async () => { if (await ask({ title: 'Clear all leads and messages?', text: 'This removes every lead, message, investor and reply saved in FlareFlo. It does not touch Gmail, Apollo or Zoho.', ok: 'Clear everything' })) { S.leads = []; S.queue = []; S.investors = []; S.replies = []; S.examples = false; S.approvedInBatch = 0; save(); render(); } },
+  resetAll: async () => { if (await ask({ title: 'Start over with examples?', text: 'Your answers, leads and messages are replaced with the example data.', ok: 'Start over' })) { S = exampleState(); save(); render(); } }
+};
+
+async function approveOne(id, single) {
+  const q = S.queue.find(x => x.id === id); if (!q || q.status !== 'waiting') return true;
+  const lead = (q.kind === 'investor' ? S.investors : S.leads).find(x => x.id === q.leadId);
+  if (q.example) { q.status = 'approved'; S.approvedInBatch++; save(); if (single) toast('Example approved. Nothing was sent.'); return true; }
+  if (!q.to) { q.status = 'approved'; S.approvedInBatch++; if (lead) lead.status = 'sent'; ui.qSel.delete(id); save(); if (single) toast('Approved. Copy the LinkedIn note to send it.'); return true; }
+  busy('ap' + id, true);
+  try {
+    const sending = S.settings.onApprove === 'send';
+    const p = await call('gmail', sending ? 'send_message' : 'create_draft', { to: [q.to], subject: q.subject, body: q.body });
+    q.status = sending ? 'sent' : 'drafted';
+    q.viewUrl = (p && (p.viewUrl || (p.message && p.message.viewUrl))) || '';
+    S.approvedInBatch++; if (lead) lead.status = 'sent'; ui.qSel.delete(id);
+    save();
+    if (single) toast(sending ? `Sent to ${q.name}.` : `Saved to your Gmail drafts for ${q.name}.`);
+    busy('ap' + id, false);
+    return true;
+  } catch (e) { busy('ap' + id, false); toast(mcpMsg(e, SV.gmail), true); return false; }
+}
+async function runBatch(ids) {
+  let ok = 0;
+  for (const id of ids) { const r = await approveOne(id, false); if (!r) break; ok++; }
+  ui.qSel.clear(); render();
+  toast(`${ok} of ${ids.length} approved${S.settings.onApprove === 'send' ? ' and sent' : ''}.`);
+}
+
+/* ---------- events ---------- */
+document.addEventListener('click', e => {
+  const b = e.target.closest('[data-act]');
+  if (!b || b.disabled) return;
+  const fn = ACT[b.dataset.act];
+  if (fn) { if (b.tagName !== 'INPUT') e.preventDefault(); fn(b.dataset, b, e); }
+});
+document.addEventListener('input', e => {
+  const t = e.target;
+  if (t.dataset.bind) {
+    const [a, k] = t.dataset.bind.split('.');
+    S[a][k] = t.value;
+    if (a === 'icp' && S.examples && view() === 'ideal-customer') { /* keep example leads until they search */ }
+    save();
+  } else if (t.dataset.q) {
+    const q = S.queue.find(x => x.id === t.dataset.q);
+    if (q) {
+      if (t.dataset.f === 'to') { const v = t.value.trim(); if (/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v)) { q.to = v; save(); render(); } return; }
+      q[t.dataset.f] = t.value; save();
+      if (t.dataset.f === 'note') { const c = t.closest('.field').querySelector('.cnt'); c.textContent = t.value.length + '/300'; c.classList.toggle('over', t.value.length > 300); }
+    }
+  }
+});
+document.addEventListener('change', async e => {
+  if (e.target.id !== 'deckFile') return;
+  const file = e.target.files[0]; if (!file) return;
+  if (!window.pdfjsLib) return toast('The PDF reader did not load. Refresh the page and try again.', true);
+  toast('Reading your deck…');
+  try {
+    pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+    const pdf = await pdfjsLib.getDocument({ data: new Uint8Array(await file.arrayBuffer()) }).promise;
+    let text = '';
+    for (let n = 1; n <= Math.min(pdf.numPages, 40); n++) {
+      const pg = await pdf.getPage(n); const c = await pg.getTextContent();
+      text += `\n[Slide ${n}] ` + c.items.map(i => i.str).join(' ');
+    }
+    text = text.replace(/\s+\n/g, '\n').trim();
+    if (text.length < 80) return toast('This PDF has almost no text (it may be images). Export it with selectable text and try again.', true);
+    S.deck = { name: file.name, text, fb: null }; save(); render();
+    toast(`Read ${pdf.numPages} slides. Press "Check my deck".`);
+  } catch (err) { toast('Could not read that PDF. Try exporting it again from your slides app.', true); }
+});
+document.addEventListener('submit', async e => {
+  if (e.target.id !== 'joinForm') return;
+  e.preventDefault();
+  if (!caps.db || !caps.uid) return;
+  const f = Object.fromEntries(new FormData(e.target).entries());
+  for (const k in f) f[k] = String(f[k]).slice(0, 300);
+  const cat = (f.category || '').trim().toLowerCase();
+  const taken = net.founders.find(o => o.id !== caps.uid && (o.category || '').trim().toLowerCase() === cat && (o.city || '').trim().toLowerCase() === (f.city || '').trim().toLowerCase());
+  if (taken) return toast(`The "${f.category}" seat in ${f.city || 'this city'} is taken. Pick a more specific category.`, true);
+  try { await caps.db.doc('founders/' + caps.uid).set({ ...f, at: Date.now() }); toast('You\'re in. Other founders can now see your card.'); }
+  catch (err) { toast('Could not save your card. You may need Contributor access to this page.', true); }
+});
+window.addEventListener('hashchange', () => { render(); window.scrollTo(0, 0); });
+
+/* ---------- boot ---------- */
+(function bootLocal() {
+  try { const d = JSON.parse(localStorage.getItem('flareflo-v1') || 'null'); if (d && d.v === 1) S = merge(d); } catch (e) {}
+  render();
+})();
+(async function boot() {
+  const [mcp, sample, db, user] = await Promise.all(['mcp', 'sample', 'db', 'user'].map(use));
+  Object.assign(caps, { mcp, sample, db, user });
+  conn.claude = sample ? 'ready' : 'off';
+  if (user) {
+    caps.uid = await user.id();
+    const own = await user.isOwner(), ed = await user.canEdit();
+    caps.admin = own || ed;
+  }
+  if (db && caps.uid) {
+    try {
+      const snap = await db.doc('data/users/' + caps.uid + '/state').get();
+      if (snap.exists) S = merge(JSON.parse(JSON.stringify(snap.data())));
+    } catch (e) {}
+    db.collection('founders').onSnapshot(s => { net.founders = s.docs.map(d => ({ id: d.id, ...d.data() })); net.loaded = true; if (view() === 'network' && !document.activeElement?.closest?.('#joinForm')) render(); }, err => { net.err = err.code; });
+    db.collection('intros').onSnapshot(s => { net.intros = s.docs.map(d => ({ id: d.id, ...d.data() })); if (view() === 'network' && !document.activeElement?.closest?.('#joinForm')) render(); }, () => {});
+  }
+  if (mcp) {
+    try {
+      const r = await mcp.listTools();
+      for (const name of Object.values(SV)) {
+        const s = (r.servers || []).find(x => x.server === name);
+        conn[name] = !s ? 'missing' : s.authStatus === 'needs_reauth' ? 'reauth' : s.authStatus === 'connected' ? (s.tools.length ? 'ready' : 'missing') : 'ask';
+      }
+    } catch (e) { for (const n of Object.values(SV)) conn[n] = 'off'; }
+  } else for (const n of Object.values(SV)) conn[n] = 'off';
+  caps.ready = true;
+  render();
+})();
+</script>
+</body>
+</html>
