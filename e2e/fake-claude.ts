@@ -24,6 +24,16 @@ function answerTo(prompt: string): object {
       })),
     };
   }
+  if (prompt.includes('"messages"')) {
+    return {
+      messages: ids.map((id) => ({
+        id,
+        note: `Nice to meet you. ${'I like what you do. '.repeat(20)} https://example.com`,
+        subject: 'A quick idea',
+        body: "Hi there.\n\nI thought it's best to be direct.\n\nRiya",
+      })),
+    };
+  }
   return DRAFT;
 }
 

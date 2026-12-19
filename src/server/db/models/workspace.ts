@@ -1,6 +1,5 @@
 import { model, models, Schema, type InferSchemaType, type Model } from 'mongoose';
-
-const REVIEW_MODES = ['review', 'first10', 'auto'] as const;
+import { REVIEW_MODES } from '@/lib/queue';
 
 const settingsSchema = new Schema(
   {
@@ -15,12 +14,17 @@ const settingsSchema = new Schema(
   { _id: false },
 );
 
+const count = { type: Number, default: 0 };
+const countsSchema = new Schema({ customer: count, investor: count }, { _id: false });
+
 const workspaceSchema = new Schema(
   {
     name: { type: String, required: true },
     ownerId: { type: Schema.Types.ObjectId, ref: 'User', required: true },
     /** True for the workspace made at first sign-in. */
     isInitial: Boolean,
+    /** Approvals per kind since its review mode last changed. */
+    approvalCounts: { type: countsSchema, default: () => ({}) },
     /** Email addresses and domains we must never write to. Phase 6 fills it from replies. */
     doNotContact: { type: [String], default: [] },
     settings: { type: settingsSchema, default: () => ({}), required: true },

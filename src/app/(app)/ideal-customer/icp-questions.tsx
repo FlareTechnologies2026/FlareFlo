@@ -11,10 +11,10 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
+import { SAVE_STATUS_TEXT, useAutosave } from '@/components/use-autosave';
 import { DRAFT_FIELDS, pickForEmpty, SIZES, splitList, type IcpForm, type Size } from '@/lib/icp';
 import { httpsUrl } from '@/lib/settings-schema';
-import { suggestAnswers } from './actions';
-import { useAutosave, type SaveStatus } from './use-autosave';
+import { saveAnswers, suggestAnswers } from './actions';
 
 type TextKey = Exclude<keyof IcpForm, 'sizes'>;
 
@@ -75,13 +75,6 @@ const AFTER_SIZE: Question[] = [
   },
 ];
 
-const STATUS_TEXT: Record<SaveStatus, string> = {
-  idle: '',
-  saving: 'Saving…',
-  saved: 'Saved',
-  failed: 'Not saved. We try again when you change something.',
-};
-
 const linkError = (value: string) => httpsUrl.safeParse(value).error?.issues[0]?.message;
 
 function Numbered({ n, children }: { n: number; children: React.ReactNode }) {
@@ -97,7 +90,7 @@ function Numbered({ n, children }: { n: number; children: React.ReactNode }) {
 
 export function IcpQuestions({ initial }: { initial: IcpForm }) {
   const router = useRouter();
-  const { status, queue, drop, flush } = useAutosave();
+  const { status, queue, drop, flush } = useAutosave<IcpForm>(saveAnswers);
   const [form, setForm] = useState(initial);
   const [errors, setErrors] = useState<Partial<Record<TextKey, string>>>({});
   const [busy, setBusy] = useState<'drafting' | 'leaving' | null>(null);
@@ -245,7 +238,7 @@ export function IcpQuestions({ initial }: { initial: IcpForm }) {
           role="status"
           className={cn('text-sm', status === 'failed' ? 'text-red' : 'text-muted-foreground')}
         >
-          {STATUS_TEXT[status]}
+          {SAVE_STATUS_TEXT[status]}
         </p>
         <Button onClick={saveAndFindBuyers} disabled={busy !== null}>
           {busy === 'leaving' ? 'Saving…' : 'Save and find buyers'}

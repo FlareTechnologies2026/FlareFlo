@@ -8,7 +8,11 @@ export type AuditAction =
   | 'member.role_changed'
   | 'member.removed'
   | 'integration.connected'
-  | 'integration.disconnected';
+  | 'integration.disconnected'
+  | 'message.approved'
+  | 'message.skipped'
+  | 'messages.bulk_approved'
+  | 'review_mode.changed';
 
 /** Never put secrets or message bodies in `details`. */
 export async function audit(

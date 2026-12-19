@@ -1,15 +1,25 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import type { IcpForm } from '@/lib/icp';
-import { saveAnswers } from './actions';
 
 const DELAY_MS = 800;
 
 export type SaveStatus = 'idle' | 'saving' | 'saved' | 'failed';
 
-/** Saves changed answers a moment after the last edit, one request at a time. */
-export function useAutosave() {
+export const SAVE_STATUS_TEXT: Record<SaveStatus, string> = {
+  idle: '',
+  saving: 'Saving…',
+  saved: 'Saved',
+  failed: 'Not saved. We try again when you change something.',
+};
+
+/**
+ * Saves changed answers a moment after the last edit, one request at a time.
+ * `save` must be the same function on every render.
+ */
+export function useAutosave<T extends object>(
+  save: (patch: Partial<T>) => Promise<{ ok: boolean }>,
+) {
   const [status, setStatus] = useState<SaveStatus>('idle');
-  const unsaved = useRef<Partial<IcpForm>>({});
+  const unsaved = useRef<Partial<T>>({});
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
   const running = useRef<Promise<boolean>>(Promise.resolve(true));
 
@@ -24,7 +34,7 @@ export function useAutosave() {
       }
       unsaved.current = {};
       setStatus('saving');
-      const ok = await saveAnswers(patch).then(
+      const ok = await save(patch).then(
         (result) => result.ok,
         () => false, // offline
       );
@@ -34,10 +44,10 @@ export function useAutosave() {
       return ok;
     });
     return running.current;
-  }, []);
+  }, [save]);
 
   const queue = useCallback(
-    (patch: Partial<IcpForm>) => {
+    (patch: Partial<T>) => {
       unsaved.current = { ...unsaved.current, ...patch };
       setStatus('saving');
       clearTimeout(timer.current);
@@ -47,7 +57,7 @@ export function useAutosave() {
   );
 
   /** Forgets an unsaved answer, such as a link that isn't valid yet. */
-  const drop = useCallback((key: keyof IcpForm) => {
+  const drop = useCallback((key: keyof T) => {
     delete unsaved.current[key];
   }, []);
 

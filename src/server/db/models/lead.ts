@@ -30,6 +30,8 @@ const leadSchema = new Schema(
     /** Set while the lead waits for a score. */
     scoreRequestedAt: { type: Date, default: null },
     scoreFailed: { type: Boolean, default: false },
+    /** Set while Claude writes to this lead, so two jobs can't both do it. */
+    writingBatchId: { type: Schema.Types.ObjectId, ref: 'WriteBatch', default: null },
     status: { type: String, enum: LEAD_STATUSES, default: 'new', required: true },
   },
   { timestamps: true },
