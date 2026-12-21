@@ -1,9 +1,12 @@
 import type { Agenda } from 'agenda';
+import { reportError } from '@/server/report';
 import { deliverDue } from '@/server/services/delivery';
 import { failNotice, notifyIntro } from '@/server/services/network';
 import { checkAllWorkspaces, checkReplies, failCheck } from '@/server/services/replies';
 import { failInvestors, failScoring, scoreInvestors, scoreLeads } from '@/server/services/scoring';
 import { failWriting, writeMessages } from '@/server/services/writing';
+import { beat } from '@/server/services/health';
+import { purgeWorkspace } from '@/server/services/workspace-data';
 import { defineJob } from './agenda';
 
 const DELIVER_EVERY = '3 seconds';
@@ -20,15 +23,16 @@ export function registerJobs(agenda: Agenda) {
   defineJob(agenda, 'write-messages', writeMessages, failWriting);
   defineJob(agenda, 'check-replies', checkReplies, failCheck);
   defineJob(agenda, 'notify-intro', notifyIntro, failNotice);
+  defineJob(agenda, 'purge-workspace', purgeWorkspace, async () => {});
   agenda.define('check-all-replies', () =>
-    checkAllWorkspaces().catch((error: unknown) => console.error('Reply check failed', error)),
+    checkAllWorkspaces().catch((error: unknown) => reportError('Reply check failed', error)),
   );
   // One job looks after all email, so nothing is lost when a worker stops. A failed run is logged,
   // and the next one starts on time.
   agenda.define('deliver-messages', () => {
-    delivering = deliverDue().catch((error: unknown) =>
-      console.error('Delivery run failed', error),
-    );
+    delivering = deliverDue()
+      .then(beat)
+      .catch((error: unknown) => reportError('Delivery run failed', error));
     return delivering;
   });
 }

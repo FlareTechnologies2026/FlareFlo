@@ -27,7 +27,7 @@ export async function requestScores(
 ) {
   if (!leadIds.length) return 0;
   const { matchedCount } = await Lead.updateMany(
-    { workspaceId, kind, _id: { $in: leadIds } },
+    { workspaceId, kind, example: { $ne: true }, _id: { $in: leadIds } },
     { scoreRequestedAt: new Date(), scoreFailed: false },
   );
   if (matchedCount) await enqueue(JOB[kind], { workspaceId, leadIds });

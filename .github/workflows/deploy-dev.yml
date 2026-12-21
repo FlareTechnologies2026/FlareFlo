@@ -1,0 +1,17 @@
+name: Deploy the test copy
+on:
+  push:
+    branches: [develop]
+permissions:
+  contents: read
+concurrency:
+  group: deploy-dev
+jobs:
+  release:
+    # Off unless Flare wants a test copy: set DEPLOY_DEV to "on" and DEPLOY_DEV_URL to its address.
+    if: vars.DEPLOY_DEV == 'on'
+    uses: ./.github/workflows/release.yml
+    with:
+      stage: dev
+      url: ${{ vars.DEPLOY_DEV_URL }}
+    secrets: inherit

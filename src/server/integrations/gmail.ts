@@ -1,3 +1,4 @@
+import { log } from '@/server/log';
 import MailComposer from 'nodemailer/lib/mail-composer';
 import { z } from 'zod';
 import { decrypt } from '@/lib/crypto';
@@ -116,7 +117,7 @@ async function send(token: string, path: string, { body, once }: RequestOptions)
 
   const details = errorSchema.safeParse(json).data?.error;
   const reason = details?.errors?.[0]?.reason ?? details?.status ?? '';
-  console.error('Gmail API error', { path: path.split(/[/?]/)[1], status, reason });
+  log.error({ path: path.split(/[/?]/)[1], status, reason }, 'Gmail API error');
   if (status === 401) throw reauth();
   if (status === 429 || (status === 403 && /limitExceeded|quotaExceeded/i.test(reason))) {
     throw new RateLimited('Gmail asked us to slow down. Try again later.');

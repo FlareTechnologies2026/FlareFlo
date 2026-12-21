@@ -1,3 +1,5 @@
+import { reportError } from '@/server/report';
+import { log } from '@/server/log';
 import mongoose, { Types, type QueryFilter } from 'mongoose';
 import { AppError, NotFound } from '@/lib/errors';
 import { getEnv } from '@/lib/env';
@@ -281,7 +283,7 @@ export async function askForIntro(userId: string, profileId: string, note: strin
     });
     await enqueue('notify-intro', { requestId: String(request._id) }).catch((error: unknown) => {
       // The request is saved and shows in the app. Only the email is missing.
-      console.error('Could not queue an intro notice', error);
+      reportError('Could not queue an intro notice', error);
     });
   } catch (error) {
     await giveBack();
@@ -360,6 +362,7 @@ const plain = (text: string) => oneLine(removeLinks(text));
 
 /** Job: emails the founder who was asked. Runs again after a failure, never after a success. */
 export async function notifyIntro({ requestId }: Jobs['notify-intro']) {
+  if (getEnv().SENDING_DISABLED) return; // it still shows in the app
   const request = await IntroRequest.findOne({
     _id: requestId,
     status: 'pending',
@@ -389,7 +392,7 @@ You get this email because you joined the founders' club on FlareFlo.`,
 
 /** The request still shows in the app, so a missing email is only worth a log line. */
 export async function failNotice({ requestId }: Jobs['notify-intro']) {
-  console.error('Gave up on an intro notice', { requestId });
+  log.error({ introId: requestId }, 'Gave up on an intro notice');
 }
 
 /** For FlareFlo's own team. */

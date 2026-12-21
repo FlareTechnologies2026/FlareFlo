@@ -8,6 +8,8 @@ const leadSchema = new Schema(
     workspaceId: { type: Schema.Types.ObjectId, ref: 'Workspace', required: true },
     kind: { type: String, enum: ['customer', 'investor'], required: true },
     source: { type: String, enum: ['apollo', 'manual'], required: true },
+    /** Shown to a new founder to explain the app. Never scored, written to or sent. */
+    example: { type: Boolean, default: false },
     apolloId: String,
     /** Apollo's search hides last names, so this can be "Tim H." until the email is found. */
     name: { type: String, required: true },

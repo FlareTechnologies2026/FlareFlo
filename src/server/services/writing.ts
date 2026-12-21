@@ -135,7 +135,7 @@ export async function requestMessages(
   await getWriter(workspaceId, kind); // say what is missing now, not later in the worker
   const doNotContact = await getDoNotContact(workspaceId);
   const chosen = await Lead.find(
-    { workspaceId, kind, _id: { $in: leadIds } },
+    { workspaceId, kind, example: { $ne: true }, _id: { $in: leadIds } },
     'email domain',
   ).lean();
   const allowed = chosen.filter((lead) => !isBlocked(doNotContact, lead)).map((lead) => lead._id);
@@ -151,7 +151,7 @@ export async function requestMessages(
     );
   }
   try {
-    await WriteBatch.create({ _id: batchId, workspaceId, userId, kind, total });
+    await WriteBatch.create({ _id: batchId, workspaceId, userId, kind, total, leadIds: allowed });
     await enqueue('write-messages', { workspaceId, batchId: String(batchId) });
   } catch (error) {
     await Lead.updateMany({ workspaceId, writingBatchId: batchId }, { writingBatchId: null });

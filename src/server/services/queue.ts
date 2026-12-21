@@ -17,7 +17,7 @@ import { QueueItem, type QueueItemDoc } from '@/server/db/models/queue-item';
 import { Workspace } from '@/server/db/models/workspace';
 import { matchPerson } from '@/server/integrations/apollo';
 import { audit } from './audit';
-import { getRoute, queued, startRun, type Route } from './delivery';
+import { exampleError, getRoute, queued, startRun, type Route } from './delivery';
 import { blockedError, getDoNotContact, isBlocked } from './do-not-contact';
 
 export interface Actor {
@@ -36,6 +36,9 @@ const modeField = (kind: Kind) => `settings.${kind}ReviewMode` as const;
 function requireAdmin(by: Actor) {
   if (!hasRole(by.role, 'admin')) throw new Forbidden();
 }
+
+/** Matches real messages only. Examples can be read and edited, never sent. */
+const REAL = { example: { $ne: true } } as const;
 
 const alreadyHandled = () =>
   new AppError('already_handled', 'Someone already handled this message.', 409);
@@ -67,6 +70,7 @@ function toCard(item: WithId<QueueItemDoc>, lead: WithId<LeadDoc> | undefined): 
     held: item.status === 'approved_pending_delivery' && !item.onApprove,
     viewUrl: item.viewUrl,
     error: item.error,
+    example: item.example,
     unsure: item.unsure,
   };
 }
@@ -97,7 +101,7 @@ export async function getQueue(workspaceId: string, { kind, page, showDone }: Qu
     Promise.all(
       KINDS.map((k) => QueueItem.countDocuments({ workspaceId, kind: k, status: 'waiting' })),
     ),
-    QueueItem.countDocuments({ ...waiting, to: { $ne: '' } }),
+    QueueItem.countDocuments({ ...waiting, ...REAL, to: { $ne: '' } }),
     QueueItem.countDocuments(handled),
   ]);
   const waitingCounts = { customer: counts[0], investor: counts[1] };
@@ -154,6 +158,7 @@ export async function findEmail(by: Actor, itemId: string) {
     {
       _id: itemId,
       workspaceId,
+      ...REAL,
       status: 'waiting',
       to: '',
       $or: [
@@ -164,6 +169,9 @@ export async function findEmail(by: Actor, itemId: string) {
     { findingEmailAt: new Date() },
   );
   if (!item) {
+    const found = await QueueItem.findOne({ _id: itemId, workspaceId }, 'example').lean();
+    if (!found) throw new NotFound('We could not find that message.');
+    if (found.example) throw exampleError();
     throw new AppError('busy', 'This message already has an email, or a search is running.', 409);
   }
   const own = { _id: item._id, workspaceId };
@@ -221,6 +229,7 @@ export async function findEmail(by: Actor, itemId: string) {
 async function whyNot(workspaceId: string, itemId: string) {
   const item = await QueueItem.findOne({ _id: itemId, workspaceId }).lean();
   if (!item) return new NotFound('We could not find that message.');
+  if (item.example) return exampleError();
   if (item.status !== 'waiting') return alreadyHandled();
   if (!item.to && item.kind === 'investor') {
     return new AppError('no_email', 'Add an email address first.');
@@ -249,7 +258,7 @@ async function approveItem(
   { route, doNotContact }: { route: Route; doNotContact: string[] },
 ) {
   const { workspaceId, userId } = by;
-  const waiting = { _id: itemId, workspaceId, status: 'waiting' as const };
+  const waiting = { ...REAL, _id: itemId, workspaceId, status: 'waiting' as const };
   const approval = { approvedBy: userId, approvedAt: new Date(), approvedVia: via };
 
   const draft = await QueueItem.findOne(waiting, 'to').lean();
@@ -335,7 +344,7 @@ export async function approveRest(by: Actor, kind: Kind, count: number, expected
     throw new AppError('not_yet', `Approve ${FIRST} messages by hand first.`, 409);
   }
   const items = await QueueItem.find(
-    { workspaceId, kind, status: 'waiting', to: { $ne: '' } },
+    { ...REAL, workspaceId, kind, status: 'waiting', to: { $ne: '' } },
     '_id',
   ).lean();
   if (items.length > count) {

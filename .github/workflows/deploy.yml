@@ -1,0 +1,17 @@
+name: Deploy
+on:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+concurrency:
+  group: deploy-production # one at a time, and never stop one halfway
+jobs:
+  release:
+    # Off until the server is ready: set the repository variable DEPLOY_PRODUCTION to "on".
+    if: vars.DEPLOY_PRODUCTION == 'on'
+    uses: ./.github/workflows/release.yml
+    with:
+      stage: production
+      url: https://flareflo.flaretechnologies.in
+    secrets: inherit

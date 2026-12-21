@@ -39,7 +39,7 @@ it('adds each entry once, finds it, and removes it, per workspace', async () => 
   expect((await getDoNotContact(a.workspaceId)).sort()).toEqual(['acme.com', 'new.com', 'x@y.com']);
   const { entries, total } = await listBlocked(a.workspaceId, 'Acme.');
   expect([total, entries[0].value]).toEqual([1, 'acme.com']);
-  await removeEntry(b, entries[0].id);
+  await expect(removeEntry(b, entries[0].id)).rejects.toMatchObject({ status: 404 });
   expect((await listBlocked(a.workspaceId)).total).toBe(3);
   await removeEntry(a, entries[0].id);
   expect((await listBlocked(a.workspaceId)).total).toBe(2);

@@ -40,6 +40,9 @@ const env = {
 async function main() {
   const build = spawnSync(process.execPath, [next, 'build'], { env, stdio: 'inherit' });
   if (build.status !== 0) process.exit(1);
+  // The worker as it runs in production, which can fail where tsx doesn't.
+  const bundle = spawnSync(process.execPath, ['node_modules/tsup/dist/cli-default.js'], { env });
+  if (bundle.status !== 0) process.exit(1);
   startFakeClaude();
   startFakeApollo();
   startFakeGoogle();
@@ -51,7 +54,7 @@ async function main() {
     instanceOpts: [{ port: MONGO_PORT }],
   });
   const app = spawn(process.execPath, [next, 'start', '-p', '3100'], { env, stdio: 'inherit' });
-  const worker = spawn(process.execPath, ['node_modules/tsx/dist/cli.mjs', 'worker.ts'], {
+  const worker = spawn(process.execPath, ['dist/worker.js'], {
     env,
     stdio: 'inherit',
   });

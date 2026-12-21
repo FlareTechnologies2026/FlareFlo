@@ -224,3 +224,44 @@ To upload decks on your own computer, sign in with the AWS CLI (`aws login` or `
 **Env vars added:** `SES_FROM`, `SES_CONFIGURATION_SET`, `FLARE_ADMIN_EMAILS`, `SES_BASE_URL` (tests only).
 
 **Not tested yet:** a real SES email.
+
+## Phase 9: Hardening and deployment
+
+**Built:** the home page with live numbers, the next step and a checklist, example data, "Export my data" and "Delete workspace", limits, security headers, structured logs, optional Sentry, `/api/health`, more on the admin page, the emergency stop, key rotation, the deploy workflows, [deploy.md](../deploy.md) and [runbook.md](../runbook.md).
+
+**Security review: found and fixed**
+- **Error texts could reach the log.** Messages from MongoDB and other services can hold email addresses. Now only the kind of error, its code and the place in the code are logged, and Sentry gets the same.
+- **Two actions answered 409 and 200** for something in another workspace (find an email, remove from the do-not-contact list). Nothing was shown or changed. They answer 404 now.
+- **A lead could get a link into an email.** Claude reads names and titles that others wrote. Every link except the founder's booking link is now removed from customer emails, as was already so for investor emails.
+- **No limits** on sign-in, Claude, Apollo searches, deck uploads and exports. Now: 20 sign-ins per 15 minutes per address, 500 Claude calls, 60 searches, 20 decks and 10 exports per hour per workspace.
+- **No security headers.** Now: a strict policy with a new code per page, HSTS, no framing, a short referrer.
+
+**Reviewed, no change needed:** all prompts pass text from others as JSON and tell Claude not to follow instructions in it, all answers go through Zod, and nothing is shown as HTML. `npm audit --omit=dev` finds nothing. One low issue in a build tool (esbuild, in tsup) only affects its development server, which we don't use.
+
+**Decisions**
+- **`tests/access.test.ts` calls every action, route and page** as a stranger, signed out, and as a plain member, and compares the other workspace's data before and after. It fails when someone adds an action without a case.
+- **Examples** can't be sent for three reasons: the approval refuses them, the worker refuses them even if the database says "approved", and the addresses don't exist. They disappear by themselves when the first real person is added.
+- **`SENDING_DISABLED`** also stops drafts and club notices. It takes a restart, because programs read their settings when they start.
+- **Deleting** also cancels waiting jobs, and cleans up once more after 10 minutes, for a job that was still running. People keep their account and their founders' club card.
+- **Exports** list decks but don't hold the PDFs.
+- **Google Fonts are not in the security policy.** The build downloads the font and FlareFlo serves it itself.
+- **The sign-in limit needs Nginx**, which sets the address of the visitor. Without Nginx there is none.
+- **The deploy key can do one thing:** run `flareflo-deploy`. A release that isn't healthy is taken back by itself.
+- **Deploys are off** until the repository variable `DEPLOY_PRODUCTION` is `on`, so merging can't deploy by accident.
+
+**Env vars added:** `SENDING_DISABLED`, `SENTRY_DSN`, `LOG_LEVEL`.
+
+**Not tested yet**
+- **EC2.** The release was built, installed without development packages and started on a Windows computer, and it became healthy. The deploy script ran on Ubuntu with stand-ins for PM2 and npm. Nginx, Certbot, PM2, the SSM script and the GitHub workflows have not run for real.
+- Real Sentry.
+
+## What's live / what's next
+
+**Live:** nothing yet. All nine phases are built and tested against stand-ins, not against the real Google, Apollo, Claude, Zoho, S3 and SES.
+
+**Next, in this order**
+1. Start Google's verification for the Gmail scopes. It takes weeks. Until then only people on the test list can connect Gmail.
+2. Try each real service once with test accounts: the "Not tested yet" lists above.
+3. Follow [deploy.md](../deploy.md) on a new server, and correct it where it is wrong.
+4. Invite the first few founders with "Save to Gmail drafts", not "Send right away".
+5. Then [BACKLOG.md](BACKLOG.md), starting with switching between workspaces.

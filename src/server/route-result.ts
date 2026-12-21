@@ -1,3 +1,5 @@
+import { inRequest } from '@/server/request-id';
+import { reportError } from '@/server/report';
 import { unstable_rethrow } from 'next/navigation';
 import { z } from 'zod';
 import { AppError } from '@/lib/errors';
@@ -7,13 +9,17 @@ const problem = (code: string, message: string, status: number) =>
 
 /** Runs a route handler and turns failures into a plain JSON answer. No stack traces leak. */
 export async function runRoute(work: () => Promise<Response>): Promise<Response> {
+  return inRequest(() => run(work));
+}
+
+async function run(work: () => Promise<Response>): Promise<Response> {
   try {
     return await work();
   } catch (error) {
     unstable_rethrow(error); // redirects
     if (error instanceof AppError) return problem(error.code, error.message, error.status);
     if (error instanceof z.ZodError) return problem('not_found', 'We could not find that.', 404);
-    console.error('Route failed', error);
+    reportError('Route failed', error);
     return problem('unexpected', 'Something went wrong. Try again in a moment.', 500);
   }
 }

@@ -88,4 +88,6 @@ export interface QueueCard extends Draft {
   error: string;
   /** It may have gone out. Ask the founder to check Gmail before trying again. */
   unsure: boolean;
+  /** Made up, to show how it works. Can't be sent. */
+  example: boolean;
 }

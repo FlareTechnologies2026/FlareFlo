@@ -1,3 +1,4 @@
+import { describeError, log } from '@/server/log';
 import { decrypt, encrypt } from '@/lib/crypto';
 import { AppError, NotFound } from '@/lib/errors';
 import { ZOHO_CENTRES, type ZohoCentre } from '@/lib/zoho';
@@ -127,6 +128,6 @@ export async function saveIfInterested(workspaceId: string, replyId: string) {
   ]);
   if (!workspace?.settings.autoSaveToZoho || !connected) return;
   await saveToZoho(workspaceId, replyId).catch((error: unknown) =>
-    console.error('Could not add a reply to Zoho', error instanceof AppError ? error.code : error),
+    log.error({ error: describeError(error) }, 'Could not add a reply to Zoho'),
   );
 }

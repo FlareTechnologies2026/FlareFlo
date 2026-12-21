@@ -1,3 +1,4 @@
+import { log } from '@/server/log';
 import { z } from 'zod';
 import { decrypt } from '@/lib/crypto';
 import { getEnv } from '@/lib/env';
@@ -94,7 +95,7 @@ async function askForToken(centre: ZohoCentre, params: Record<string, string>) {
   }
   // Zoho can answer 200 with an error inside.
   const reason = z.object({ error: z.string() }).safeParse(body).data?.error ?? '';
-  console.error('Zoho token error', { status, reason });
+  log.error({ status, reason }, 'Zoho token error');
   if (/access.denied/i.test(reason) || status === 429) {
     throw new RateLimited('Zoho asked us to slow down. Wait 10 minutes, then try again.');
   }
@@ -189,7 +190,7 @@ async function send(url: string, token: string, body?: object) {
   const code = z.object({ code: z.string() }).safeParse(json).data?.code ?? '';
   // A refused record comes back as a list, with the reason inside. The caller reads it.
   if (status === 400 && !code) return json;
-  console.error('Zoho API error', { status, code });
+  log.error({ status, code }, 'Zoho API error');
   if (status === 401) throw reauth();
   if (status === 429) {
     throw new RateLimited('You reached your Zoho limit for now. Try again later.');
@@ -280,7 +281,7 @@ export async function createLead(workspaceId: string, lead: ZohoLead) {
   const { code, details } = answer.data.data[0];
   const id = details?.id ?? details?.duplicate_record?.id;
   if ((code === 'SUCCESS' || code === 'DUPLICATE_DATA') && id) return id;
-  console.error('Zoho refused a lead', { code, field: details?.api_name });
+  log.error({ code, field: details?.api_name }, 'Zoho refused a lead');
   const field = details?.api_name?.replaceAll('_', ' ');
   throw new AppError(
     'zoho_refused',

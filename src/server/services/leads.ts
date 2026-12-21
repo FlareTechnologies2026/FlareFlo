@@ -17,9 +17,12 @@ import {
   type SearchFilters,
 } from '@/server/integrations/apollo';
 import { getDoNotContact, isBlocked } from './do-not-contact';
+import { clearExample } from './example';
+import { takeOne } from './rate-limit';
 import { requestScores } from './scoring';
 
 export const MAX_LEADS = 2000;
+const SEARCHES_PER_HOUR = 60;
 /** If a whole page is people we already have, look this many pages further before giving up. */
 const PAGES_PER_SEARCH = 4;
 /** After this long, stop telling the page to wait. The worker is probably not running. */
@@ -64,6 +67,13 @@ export async function findPeople(
 ) {
   const room = MAX_LEADS - (await Lead.countDocuments({ workspaceId, kind }));
   if (room <= 0) throw limitReached();
+
+  await takeOne({
+    key: `apollo:${workspaceId}`,
+    max: SEARCHES_PER_HOUR,
+    windowMs: 60 * 60_000,
+    message: 'That was a lot of searches. Try again in an hour.',
+  });
 
   const key = createHash('sha256').update(JSON.stringify(filters)).digest('hex');
   let page = cursor?.key === key ? cursor.page : 1;
@@ -116,6 +126,7 @@ export async function findBuyers(workspaceId: string) {
 
 async function insertLeads(workspaceId: string, kind: Kind, people: ApolloPerson[]) {
   if (!people.length) return [];
+  await clearExample(workspaceId); // real people take their place
   const docs = people.map((p) => new Lead({ ...p, workspaceId, kind, source: 'apollo' }));
   try {
     await Lead.insertMany(docs, { ordered: false });
@@ -138,6 +149,7 @@ export async function addLead(workspaceId: string, input: NewLead) {
   if (await Lead.findOne({ ...customers(workspaceId), name, company }).collation(ignoreCase)) {
     throw new AppError('duplicate', 'This person is already on your list.');
   }
+  await clearExample(workspaceId);
   const lead = await Lead.create({
     ...input,
     ...customers(workspaceId),
@@ -193,6 +205,7 @@ export async function listLeads(workspaceId: string, filter: LeadFilter, kind: K
       scoring: Boolean(l.scoreRequestedAt && l.scoreRequestedAt > since),
       scoreFailed: l.scoreFailed,
       status: l.status as LeadStatus,
+      example: l.example,
     })),
   };
 }
@@ -204,7 +217,7 @@ export async function hotAndWarmIds(workspaceId: string, filter: Omit<LeadFilter
     {
       $and: [
         query(workspaceId, filter, 'customer'),
-        { status: 'new', score: { $in: ['hot', 'warm'] } },
+        { status: 'new', example: { $ne: true }, score: { $in: ['hot', 'warm'] } },
       ],
     },
     '_id',

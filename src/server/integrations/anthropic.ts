@@ -1,3 +1,6 @@
+import { takeOne } from '@/server/services/rate-limit';
+import { reportError } from '@/server/report';
+import { log } from '@/server/log';
 import Anthropic from '@anthropic-ai/sdk';
 import { zodOutputFormat } from '@anthropic-ai/sdk/helpers/zod';
 import type { z } from 'zod';
@@ -18,6 +21,9 @@ interface GenerateJsonOptions<T> {
   maxTokens?: number;
 }
 
+/** Far more than a busy team needs. It stops a loop or a stolen session from costing a fortune. */
+const CALLS_PER_HOUR = 500;
+
 let client: Anthropic | undefined;
 
 function getClient() {
@@ -32,7 +38,7 @@ export const isClaudeReady = () => Boolean(getEnv().ANTHROPIC_API_KEY);
 
 function toAppError(error: unknown): unknown {
   if (!(error instanceof Anthropic.APIError)) return error;
-  console.error('Claude API error', { status: error.status, requestId: error.requestID });
+  log.error({ status: error.status, claudeRequestId: error.requestID }, 'Claude API error');
   if (error.status === 429 || error.status === 529) {
     return new RateLimited('Claude is busy right now. Try again in a minute.');
   }
@@ -71,6 +77,12 @@ export async function generateJson<T>({
   maxTokens = 8000,
 }: GenerateJsonOptions<T>): Promise<T> {
   const anthropic = getClient();
+  await takeOne({
+    key: `ai:${workspaceId}`,
+    max: CALLS_PER_HOUR,
+    windowMs: 60 * 60_000,
+    message: 'Your workspace used Claude a lot in the last hour. Try again in an hour.',
+  });
   let content = prompt;
 
   for (let attempt = 1; attempt <= 2; attempt++) {
@@ -93,7 +105,7 @@ export async function generateJson<T>({
       model,
       inputTokens: message.usage.input_tokens,
       outputTokens: message.usage.output_tokens,
-    }).catch((error: unknown) => console.error('Could not record AI usage', error));
+    }).catch((error: unknown) => reportError('Could not record AI usage', error));
 
     if (message.stop_reason === 'refusal') {
       throw new AiOutputError("Claude can't help with that text. Change it and try again.");

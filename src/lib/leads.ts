@@ -83,4 +83,5 @@ export interface LeadRow {
   scoring: boolean;
   scoreFailed: boolean;
   status: LeadStatus;
+  example: boolean;
 }

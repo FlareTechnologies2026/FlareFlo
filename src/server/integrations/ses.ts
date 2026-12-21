@@ -1,3 +1,4 @@
+import { log } from '@/server/log';
 import { SendEmailCommand, SESv2Client } from '@aws-sdk/client-sesv2';
 import { getEnv } from '@/lib/env';
 import { NotConnected, ProviderError } from '@/lib/errors';
@@ -28,7 +29,7 @@ export async function sendNotice(email: { to: string; subject: string; text: str
   } catch (error) {
     // The message can hold the address, so log only what went wrong.
     const { name, $metadata } = error as { name?: string; $metadata?: { httpStatusCode?: number } };
-    console.error('SES error', { name, status: $metadata?.httpStatusCode });
+    log.error({ name, status: $metadata?.httpStatusCode }, 'SES error');
     throw new ProviderError("We couldn't send the email notice.");
   }
 }

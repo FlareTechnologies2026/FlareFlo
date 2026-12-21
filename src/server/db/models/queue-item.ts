@@ -10,6 +10,8 @@ const queueItemSchema = new Schema(
     leadId: { type: Schema.Types.ObjectId, ref: 'Lead', required: true },
     batchId: { type: Schema.Types.ObjectId, ref: 'WriteBatch', required: true },
     kind: { type: String, enum: KINDS, required: true },
+    /** Shown to a new founder to explain the app. It can never be sent. */
+    example: { type: Boolean, default: false },
     linkedinNote: text,
     subject: text,
     body: text,

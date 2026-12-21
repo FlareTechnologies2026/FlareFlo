@@ -34,6 +34,14 @@ const envSchema = z.object({
         .split(/[,\s]+/)
         .filter(Boolean),
     ),
+  /** "true" stops every email at once, on all workspaces. Messages wait until it is off again. */
+  SENDING_DISABLED: z
+    .enum(['', 'true', 'false'])
+    .default('')
+    .transform((v) => v === 'true'),
+  /** Error reports. Without it, errors only go to the log. */
+  SENTRY_DSN: optional(z.url()),
+  LOG_LEVEL: optional(z.enum(['debug', 'info', 'warn', 'error', 'silent'])),
   /** Only for tests, to point at stand-in servers. */
   APOLLO_BASE_URL: optional(z.url({ protocol: /^https?$/ })),
   GOOGLE_BASE_URL: optional(z.url({ protocol: /^https?$/ })),

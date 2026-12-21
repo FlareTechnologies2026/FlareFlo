@@ -1,3 +1,5 @@
+import { getEnv } from '@/lib/env';
+import { reportError } from '@/server/report';
 import {
   AppError,
   Forbidden,
@@ -33,6 +35,13 @@ const STUCK_MS = 2 * 60_000;
 const DRAFTS_PER_RUN = 10;
 
 const PENDING = 'approved_pending_delivery' as const;
+
+export const exampleError = () =>
+  new AppError(
+    'example',
+    "This is an example, so it can't be sent. Clear the examples to start.",
+    409,
+  );
 
 const settingChanged = () =>
   new AppError(
@@ -88,8 +97,12 @@ export const queued = (route: Route) => ({
 
 type Item = QueueItemDoc & { _id: unknown };
 
+/** The switch for emergencies. It stops drafts too, and nothing that waits is lost. */
+const sendingStopped = () => getEnv().SENDING_DISABLED;
+
 /** Runs every few seconds. Everything it needs is in the database, so it can stop at any point. */
 export async function deliverDue() {
+  if (sendingStopped()) return;
   // A worker died between asking Gmail and saving the answer. We can't know, so a person decides.
   await QueueItem.updateMany(
     { status: 'sending', sendingAt: { $lt: new Date(Date.now() - STUCK_MS) } },
@@ -105,9 +118,7 @@ export async function deliverDue() {
   });
   await Promise.all(
     due.map((id) =>
-      deliverWorkspace(String(id)).catch((error: unknown) =>
-        console.error('Delivery failed', error instanceof AppError ? error.code : error),
-      ),
+      deliverWorkspace(String(id)).catch((error: unknown) => reportError('Delivery failed', error)),
     ),
   );
 }
@@ -172,6 +183,9 @@ async function deliver(item: Item): Promise<boolean> {
   const sending = item.onApprove === 'send';
   let result: Awaited<ReturnType<typeof createDraft>>;
   try {
+    if (item.example || (await Lead.exists({ _id: item.leadId, workspaceId, example: true }))) {
+      throw exampleError();
+    }
     if (isBlocked(await getDoNotContact(workspaceId), { email: item.to })) throw blockedError();
     const userId = String(item.mailboxUserId);
     const [{ settings }, { mailboxes }] = await Promise.all([
@@ -243,7 +257,7 @@ async function notDelivered(item: Item, error: unknown): Promise<boolean> {
     }
     return false;
   }
-  if (!(error instanceof AppError)) console.error('Could not deliver a message', error);
+  if (!(error instanceof AppError)) reportError('Could not deliver a message', error);
   await QueueItem.updateOne(own, {
     status: 'failed',
     error: error instanceof AppError ? error.message : 'Something went wrong. Try again.',
@@ -279,6 +293,7 @@ export async function getDelivery(workspaceId: string) {
     : 0;
   const waitMs = (delivery?.nextSendAt?.getTime() ?? 0) - Date.now();
   return {
+    stopped: sendingStopped(),
     gmail: sender && {
       userId: sender.userId,
       name: sender.name,
@@ -332,6 +347,7 @@ export async function retry(by: Actor, itemId: string, expected: OnApprove, sure
   const { workspaceId } = by;
   const item = await QueueItem.findOne({ _id: itemId, workspaceId }).lean();
   if (!item) throw new NotFound('We could not find that message.');
+  if (item.example) throw exampleError();
   if (item.unsure && !sure) {
     throw new AppError('unsure', 'Check Gmail first. This one may have gone out.', 409);
   }

@@ -1,3 +1,5 @@
+import { inRequest } from '@/server/request-id';
+import { reportError } from '@/server/report';
 import { unstable_rethrow } from 'next/navigation';
 import { z } from 'zod';
 import { AppError } from '@/lib/errors';
@@ -14,6 +16,10 @@ export type ActionResult<T = void> =
 
 /** Runs a server action and turns failures into something the UI can show. No stack traces leak. */
 export async function runAction<T>(work: () => Promise<T>): Promise<ActionResult<T>> {
+  return inRequest(() => run(work));
+}
+
+async function run<T>(work: () => Promise<T>): Promise<ActionResult<T>> {
   try {
     return { ok: true, data: await work() };
   } catch (error) {
@@ -32,7 +38,7 @@ export async function runAction<T>(work: () => Promise<T>): Promise<ActionResult
         fieldErrors,
       };
     }
-    console.error('Server action failed', error);
+    reportError('Server action failed', error);
     return {
       ok: false,
       code: 'unexpected',

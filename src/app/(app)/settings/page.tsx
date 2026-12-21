@@ -15,6 +15,7 @@ import { DoNotContact } from './do-not-contact';
 import { GmailTool } from './gmail-tool';
 import { SettingsForm } from './settings-form';
 import { Team } from './team';
+import { YourData } from './your-data';
 import { ZohoTool } from './zoho-tool';
 
 export const metadata: Metadata = { title: 'Settings' };
@@ -78,6 +79,7 @@ export default async function SettingsPage() {
         </ConnectedTools>
         {blocked && <DoNotContact initial={blocked} />}
         <Team members={members} invites={invites} canManage={canManage} currentUserId={user.id} />
+        {role === 'owner' && <YourData workspaceName={workspace.name} />}
         <p className="text-muted-foreground text-sm">
           AI usage this month: {usage.tokens.toLocaleString('en-US')} tokens in{' '}
           {usage.calls.toLocaleString('en-US')} {usage.calls === 1 ? 'call' : 'calls'}.
