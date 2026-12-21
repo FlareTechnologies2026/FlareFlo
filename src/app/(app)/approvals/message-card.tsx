@@ -180,7 +180,7 @@ export function MessageCard({
     <Card role="article" aria-label={`Message to ${name}`} className="gap-5 p-5 shadow-none">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="flex min-w-0 items-center gap-3">
-          {canApprove && (
+          {canApprove && !card.example && (
             <Checkbox
               aria-label={`Select message to ${name}`}
               checked={selected}
@@ -201,6 +201,7 @@ export function MessageCard({
           </div>
         </div>
         <div className="flex gap-2">
+          {card.example && <Badge variant="secondary">Example</Badge>}
           {card.fit && <FitChip fit={card.fit} />}
           <Badge variant="outline">{kind === 'investor' ? 'Investor' : 'Customer'}</Badge>
         </div>
@@ -261,7 +262,8 @@ export function MessageCard({
               />
             </Field>
           </div>
-          {!draft.to &&
+          {!card.example &&
+            !draft.to &&
             (card.emailNotFound ? (
               <p className="text-muted-foreground text-sm sm:mt-9">
                 Apollo has no email for this person.
@@ -309,7 +311,11 @@ export function MessageCard({
         <Button variant="outline" onClick={skip} disabled={busy !== null}>
           Skip
         </Button>
-        {canApprove ? (
+        {card.example ? (
+          <p className="text-muted-foreground text-sm">
+            This is an example. It can&apos;t be sent.
+          </p>
+        ) : canApprove ? (
           <Button onClick={approve} disabled={busy !== null || needsEmail}>
             {busy === 'approve' && <LoaderCircle aria-hidden="true" className="animate-spin" />}
             {approveLabel}

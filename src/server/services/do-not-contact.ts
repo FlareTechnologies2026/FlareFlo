@@ -1,5 +1,5 @@
 import { parseBlocklist, type BlockedEntry } from '@/lib/do-not-contact';
-import { AppError } from '@/lib/errors';
+import { AppError, NotFound } from '@/lib/errors';
 import { DoNotContact } from '@/server/db/models/do-not-contact';
 import { Lead } from '@/server/db/models/lead';
 import { audit } from './audit';
@@ -65,7 +65,7 @@ export async function addFromText(by: Actor, text: string) {
 
 export async function removeEntry(by: Actor, id: string) {
   const entry = await DoNotContact.findOneAndDelete({ _id: id, workspaceId: by.workspaceId });
-  if (!entry) return;
+  if (!entry) throw new NotFound('That one is off the list already.');
   await audit(by, 'do_not_contact.removed', { wholeDomain: Boolean(entry.domain) });
   if (entry.email) {
     // Only someone who replied gets this status, so that is what they go back to.

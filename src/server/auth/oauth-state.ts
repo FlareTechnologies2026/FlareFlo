@@ -1,3 +1,4 @@
+import { reportError } from '@/server/report';
 import 'server-only';
 import { randomBytes, timingSafeEqual } from 'node:crypto';
 import { cookies } from 'next/headers';
@@ -91,7 +92,7 @@ export async function finishConnect(
     const by = { userId: user.id, workspaceId: workspace.id };
     result = `connected=${await finish({ by, params, code, extra: saved.extra })}`;
   } catch (error) {
-    if (!(error instanceof AppError)) console.error(`Connecting ${provider} failed`, error);
+    if (!(error instanceof AppError)) reportError('Connecting a tool failed', error, { provider });
     result = `connect_error=${error instanceof AppError ? error.code : 'other'}`;
   }
   redirect(`${getEnv().APP_URL}${returnTo}?${result}`);

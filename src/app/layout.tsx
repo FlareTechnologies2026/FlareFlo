@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import { connection } from 'next/server';
 import { Archivo } from 'next/font/google';
 import { Toaster } from '@/components/ui/sonner';
 import './globals.css';
@@ -10,7 +11,9 @@ export const metadata: Metadata = {
   description: 'Your sales team, built in. Find buyers and investors, and write to them your way.',
 };
 
-export default function RootLayout({ children }: { children: React.ReactNode }) {
+export default async function RootLayout({ children }: { children: React.ReactNode }) {
+  // Every page needs its own nonce (see src/proxy.ts), so none can be made at build time.
+  await connection();
   return (
     <html lang="en" className={archivo.variable}>
       <body>

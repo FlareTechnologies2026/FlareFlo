@@ -12,6 +12,7 @@ import {
   requireStorage,
 } from '@/server/integrations/storage';
 import { audit } from './audit';
+import { takeOne } from './rate-limit';
 import { getRaiseFacts } from './raise-profile';
 
 type Actor = { workspaceId: string; userId: string };
@@ -60,6 +61,12 @@ export async function addDeck(by: Actor, bytes: Uint8Array, name: string) {
   if (!looksLikePdf(bytes)) {
     throw new AppError('not_pdf', 'That file is not a PDF. Export your deck as a PDF first.', 415);
   }
+  await takeOne({
+    key: `deck:${workspaceId}`,
+    max: 20,
+    windowMs: 60 * 60_000,
+    message: 'That was a lot of uploads. Try again in an hour.',
+  });
   const { pages, text } = await readPdf(bytes);
   const s3Key = `workspaces/${workspaceId}/decks/${randomUUID()}.pdf`;
   await Deck.init(); // the unique index must exist first

@@ -1,3 +1,4 @@
+import { log } from '@/server/log';
 import {
   DeleteObjectCommand,
   GetObjectCommand,
@@ -33,7 +34,7 @@ export const requireStorage = () => void getStore();
 function toAppError(error: unknown) {
   const { name, $metadata } = error as { name?: string; $metadata?: { httpStatusCode?: number } };
   if (name === 'NoSuchKey') return new NotFound('That file is no longer there.');
-  console.error('S3 error', { name, status: $metadata?.httpStatusCode });
+  log.error({ name, status: $metadata?.httpStatusCode }, 'S3 error');
   return new ProviderError("We couldn't reach the file storage. Try again in a moment.");
 }
 

@@ -1,6 +1,7 @@
+import { log } from '@/server/log';
 import { z } from 'zod';
 import { NOTE_LIMIT } from '@/lib/queue';
-import { cleanBody, cut, firstName, oneLine, removeLinks } from '../text';
+import { cleanBody, cut, firstName, keepOnlyLink, oneLine, removeLinks } from '../text';
 
 export const BATCH_SIZE = 8;
 
@@ -64,10 +65,10 @@ function withLink(body: string, bookingUrl: string) {
  */
 export function tidy(raw: Message, bookingUrl: string): Message | null {
   const fullNote = oneLine(removeLinks(raw.note));
-  if (fullNote.length > NOTE_LIMIT) console.warn('Claude wrote a note that was too long');
+  if (fullNote.length > NOTE_LIMIT) log.warn('Claude wrote a note that was too long');
   const note = cut(fullNote, NOTE_LIMIT);
   const subject = cut(oneLine(raw.subject), 200);
-  const body = cleanBody(raw.body);
+  const body = cleanBody(keepOnlyLink(raw.body, bookingUrl));
   if (!note || !subject || !body) return null;
   return { note, subject, body: withLink(body, bookingUrl) };
 }

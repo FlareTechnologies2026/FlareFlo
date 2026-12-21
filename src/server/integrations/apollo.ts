@@ -1,3 +1,4 @@
+import { log } from '@/server/log';
 import { z } from 'zod';
 import { decrypt } from '@/lib/crypto';
 import { getEnv } from '@/lib/env';
@@ -106,7 +107,7 @@ async function send(apiKey: string, path: string, params: Params): Promise<unkno
       throw new ProviderError('Apollo sent an answer we could not read. Try again in a moment.');
     }
   }
-  console.error('Apollo API error', { path, status: response.status });
+  log.error({ path, status: response.status }, 'Apollo API error');
   if (response.status === 401) {
     throw new NeedsReauth('Apollo no longer accepts your API key. Reconnect it in Settings.');
   }

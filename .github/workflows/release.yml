@@ -1,0 +1,60 @@
+# Builds a commit and installs it on the server. deploy.yml and deploy-dev.yml use this.
+name: Release
+on:
+  workflow_call:
+    inputs:
+      stage:
+        type: string
+        required: true
+      url:
+        type: string
+        required: true
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      - run: npm run build:worker
+      - run: npm run check:bundle
+      - run: >
+          tar -czf release.tgz --exclude=.next/cache --exclude=.next/dev
+          .next dist package.json package-lock.json next.config.ts tsconfig.json ecosystem.config.js
+      - uses: actions/upload-artifact@v4
+        with:
+          name: release
+          path: release.tgz
+          retention-days: 7
+
+  install:
+    needs: build
+    runs-on: ubuntu-22.04
+    timeout-minutes: 15
+    environment: ${{ inputs.stage }}
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: release
+      - name: Install on the server
+        env:
+          KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+          KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
+          HOST: ${{ secrets.DEPLOY_HOST }}
+          STAGE: ${{ inputs.stage }}
+        run: |
+          install -m 700 -d ~/.ssh
+          (umask 077; printf '%s\n' "$KEY" > ~/.ssh/deploy; printf '%s\n' "$KNOWN_HOSTS" > ~/.ssh/known_hosts)
+          ssh -i ~/.ssh/deploy -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes \
+            "flareflo@$HOST" "$STAGE $GITHUB_SHA" < release.tgz
+      - name: Check the site from outside
+        env:
+          URL: ${{ inputs.url }}
+        run: curl -fsS --retry 5 --retry-delay 5 --retry-all-errors "$URL/api/health"

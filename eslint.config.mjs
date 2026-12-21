@@ -7,6 +7,8 @@ export default defineConfig([
   ...nextTs,
   globalIgnores([
     '.next/**',
+    'coverage/**',
+    'dist/**',
     'docs/**',
     'next-env.d.ts',
     'playwright-report/**',

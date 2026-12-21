@@ -19,7 +19,9 @@ export default async function SignInPage({ searchParams }: PageProps<'/sign-in'>
       </p>
       {error && (
         <p role="alert" className="text-red mb-4 text-sm">
-          We couldn&apos;t sign you in. Try again.
+          {error === 'too_many'
+            ? 'That was a lot of tries. Wait 15 minutes, then try again.'
+            : "We couldn't sign you in. Try again."}
         </p>
       )}
       <form action={signInWithGoogle}>

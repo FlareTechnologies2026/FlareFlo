@@ -10,6 +10,13 @@ export const oneLine = (text: string) => text.replace(EMOJIS, '').replace(/\s+/g
 
 export const removeLinks = (text: string) => text.replace(LINK, '');
 
+/** Removes every link except this one. What a lead calls themselves must not add links to emails. */
+export const keepOnlyLink = (text: string, allowed: string) =>
+  text.replace(LINK, (found) => {
+    const [, link, rest] = /^(.*?)([.,;:!?)>\]'"]*)$/.exec(found)!;
+    return link.replace(/\/$/, '') === allowed.replace(/\/$/, '') ? link + rest : '';
+  });
+
 /** Shortens at a word where possible. */
 export function cut(text: string, limit: number) {
   if (text.length <= limit) return text;

@@ -1,3 +1,4 @@
+import { log } from '@/server/log';
 import { z } from 'zod';
 import { getEnv } from '@/lib/env';
 import { AppError, NeedsReauth, ProviderError } from '@/lib/errors';
@@ -72,7 +73,7 @@ async function askForToken(params: Record<string, string>) {
     };
   }
   const reason = z.object({ error: z.string() }).safeParse(body).data?.error;
-  console.error('Google token error', { status, reason });
+  log.error({ status, reason }, 'Google token error');
   if (reason === 'invalid_grant') {
     throw new NeedsReauth('Google no longer lets FlareFlo use your Gmail. Reconnect it.');
   }

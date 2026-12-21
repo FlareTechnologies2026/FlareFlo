@@ -334,14 +334,17 @@ function Row({ lead, selected, onSelect }: RowProps) {
   return (
     <TableRow data-state={selected ? 'selected' : undefined}>
       <TableCell className="pl-3">
-        <Checkbox
-          aria-label={`Select ${lead.name}`}
-          checked={selected}
-          onCheckedChange={(on) => onSelect(on === true)}
-        />
+        {!lead.example && (
+          <Checkbox
+            aria-label={`Select ${lead.name}`}
+            checked={selected}
+            onCheckedChange={(on) => onSelect(on === true)}
+          />
+        )}
       </TableCell>
       <TableCell className="max-w-56 whitespace-normal">
         <p className="font-semibold">{lead.name}</p>
+        {lead.example && <Badge variant="outline">Example</Badge>}
         <p className="text-muted-foreground">{lead.title}</p>
       </TableCell>
       <TableCell className="max-w-48 whitespace-normal">

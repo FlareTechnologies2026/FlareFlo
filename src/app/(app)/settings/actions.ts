@@ -7,11 +7,13 @@ import { objectId } from '@/lib/ids';
 import { INVITE_ROLES } from '@/lib/roles';
 import { settingsSchema } from '@/lib/settings-schema';
 import { runAction } from '@/server/action-result';
+import { signOut } from '@/server/auth';
 import { requireRole, requireWorkspace } from '@/server/auth/context';
 import { connectApollo, disconnectApollo } from '@/server/services/integrations';
 import { disconnectZoho, setAutoSave } from '@/server/services/crm';
 import { addFromText, listBlocked, removeEntry } from '@/server/services/do-not-contact';
 import { chooseMailbox, disconnectGmail, stopTracking } from '@/server/services/mailboxes';
+import { deleteWorkspace } from '@/server/services/workspace-data';
 import * as team from '@/server/services/team';
 import { updateSettings } from '@/server/services/workspaces';
 
@@ -142,5 +144,15 @@ export async function searchBlocked(q: unknown) {
   return runAction(async () => {
     const { workspaceId } = await requireAdmin();
     return listBlocked(workspaceId, z.string().max(254).parse(q));
+  });
+}
+
+/** Deletes the workspace, then ends this session. The service checks that this is the owner. */
+export async function deleteThisWorkspace(typedName: unknown) {
+  return runAction(async () => {
+    const { user, workspace, role } = await requireWorkspace();
+    const by = { workspaceId: workspace.id, userId: user.id, role };
+    await deleteWorkspace(by, z.string().max(200).parse(typedName));
+    await signOut({ redirect: false });
   });
 }

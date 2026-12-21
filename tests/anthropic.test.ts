@@ -1,10 +1,12 @@
 import Anthropic from '@anthropic-ai/sdk';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { z } from 'zod';
+import { RateLimited } from '@/lib/errors';
 import { WRITE } from '@/server/ai/models';
 import { generateJson } from '@/server/integrations/anthropic';
 
-const { create, recordUsage } = vi.hoisted(() => ({
+const { create, recordUsage, takeOne } = vi.hoisted(() => ({
+  takeOne: vi.fn(),
   create: vi.fn(),
   recordUsage: vi.fn(),
 }));
@@ -19,6 +21,7 @@ vi.mock('@anthropic-ai/sdk', async (importOriginal) => {
   }
   return { default: Client };
 });
+vi.mock('@/server/services/rate-limit', () => ({ takeOne }));
 vi.mock('@/server/db/models/ai-usage', () => ({ AiUsage: { create: recordUsage } }));
 
 const answer = (text: string, stop_reason = 'end_turn') =>
@@ -49,11 +52,19 @@ const run = () =>
 
 beforeEach(() => {
   create.mockReset();
+  takeOne.mockReset();
   recordUsage.mockReset().mockResolvedValue(undefined);
   vi.spyOn(console, 'error').mockImplementation(() => {});
 });
 
 describe('generateJson', () => {
+  it('asks nothing of Claude when the workspace is over its hourly limit', async () => {
+    takeOne.mockRejectedValue(new RateLimited('Later.'));
+    await expect(run()).rejects.toMatchObject({ status: 429 });
+    expect(takeOne).toHaveBeenCalledWith(expect.objectContaining({ key: 'ai:w1', max: 500 }));
+    expect(create).not.toHaveBeenCalled();
+  });
+
   it('returns valid JSON and records usage', async () => {
     create.mockResolvedValueOnce(answer('{"colour":"red"}'));
     await expect(run()).resolves.toEqual({ colour: 'red' });

@@ -26,6 +26,8 @@ export type AuditAction =
   | 'reply.saved_to_crm'
   | 'deck.uploaded'
   | 'seat.freed'
+  | 'job.retried'
+  | 'data.exported'
   | 'review_mode.changed';
 
 /** Never put secrets or message bodies in `details`. */

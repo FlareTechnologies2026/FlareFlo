@@ -28,8 +28,8 @@ export function DeliveryPanel({ delivery, onApprove, isAdmin, userId }: Delivery
   const confirm = useConfirm();
   const showFailure = useFailureToast();
   const [busy, setBusy] = useState(false);
-  const { gmail, held, drafting, sendsLeft, paused, limitReached } = delivery;
-  const moving = drafting > 0 || (sendsLeft > 0 && !paused && !limitReached);
+  const { stopped, gmail, held, drafting, sendsLeft, paused, limitReached } = delivery;
+  const moving = !stopped && (drafting > 0 || (sendsLeft > 0 && !paused && !limitReached));
 
   useEffect(() => {
     if (!moving) return;
@@ -60,6 +60,12 @@ export function DeliveryPanel({ delivery, onApprove, isAdmin, userId }: Delivery
 
   return (
     <>
+      {stopped && (
+        <Panel
+          title="Email is stopped for now"
+          text="The FlareFlo team paused all email. What you approve waits here, and goes out when it is back on."
+        />
+      )}
       {!gmail && (
         <Panel
           title="Connect your Gmail"
@@ -100,8 +106,8 @@ export function DeliveryPanel({ delivery, onApprove, isAdmin, userId }: Delivery
           )}
         </Panel>
       )}
-      {drafting > 0 && <Panel title={`Saving ${emails(drafting)} to Gmail drafts…`} />}
-      {(sendsLeft > 0 || paused) && (
+      {!stopped && drafting > 0 && <Panel title={`Saving ${emails(drafting)} to Gmail drafts…`} />}
+      {!stopped && (sendsLeft > 0 || paused) && (
         <Panel title={sendingTitle(delivery)} text={sendingText(delivery)}>
           {isAdmin && (
             <Button

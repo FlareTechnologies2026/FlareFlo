@@ -5,13 +5,17 @@ import { Button } from '@/components/ui/button';
 import { signOutNow } from '@/server/auth/actions';
 import { requireWorkspace } from '@/server/auth/context';
 import { listConnectedTools } from '@/server/services/integrations';
+import { hasExample } from '@/server/services/example';
 import { countWaiting } from '@/server/services/queue';
+
+import { ExampleBanner } from './example';
 
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
   const { user, workspace } = await requireWorkspace();
-  const [tools, waitingCount] = await Promise.all([
+  const [tools, waitingCount, example] = await Promise.all([
     listConnectedTools(workspace.id),
     countWaiting(workspace.id),
+    hasExample(workspace.id),
   ]);
   return (
     <ConfirmProvider>
@@ -31,7 +35,10 @@ export default async function AppLayout({ children }: { children: React.ReactNod
           }
         />
         <main className="min-w-0 px-4 pt-6 pb-20 sm:px-8 md:pt-8 lg:px-11">
-          <div className="mx-auto max-w-[1060px]">{children}</div>
+          <div className="mx-auto max-w-[1060px]">
+            {example && <ExampleBanner />}
+            {children}
+          </div>
         </main>
       </div>
     </ConfirmProvider>
