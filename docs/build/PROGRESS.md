@@ -200,3 +200,27 @@ To upload decks on your own computer, sign in with the AWS CLI (`aws login` or `
 **Env vars added:** `S3_BUCKET`, `AWS_REGION`, `S3_BASE_URL` (tests only).
 
 **Not tested yet:** a real S3 bucket, real investor results from Apollo, and real deck feedback from Claude. Tests use stand-ins.
+
+## Phase 8: Meet founders
+
+**Built:** founder cards, one seat per category and city, the member list with filters and search, 1:1 requests with an email notice, hiding a card, leaving the club, and an admin page (`/admin`) to free a seat.
+
+**Setup**
+- **Email:** in Amazon SES, in the same region as `AWS_REGION`, verify `flaretechnologies.in` (or the address `club@flaretechnologies.in`) and leave the sandbox. Put the sender in `SES_FROM` and the existing configuration set in `SES_CONFIGURATION_SET`. Add this to the policy of the instance role, with your account id: `{"Effect": "Allow", "Action": "ses:SendEmail", "Resource": ["arn:aws:ses:REGION:ACCOUNT_ID:identity/flaretechnologies.in", "arn:aws:ses:REGION:ACCOUNT_ID:configuration-set/NAME"]}`. If SES in this account still has an identity for the single address, allow that one too.
+- **Admins:** put the emails of FlareFlo's own team in `FLARE_ADMIN_EMAILS`. Others get "not found" on `/admin`.
+- **MongoDB must be a replica set**, because a seat and its card are saved in one transaction. Atlas always is one. On your own computer, start `mongod` with `--replSet rs0` and run `rs.initiate()` once.
+
+**Decisions**
+- **The database decides who gets a seat**, with a unique index. A test lets six founders claim one seat at the same moment.
+- **Same seat, other spelling.** Capitals, accents, punctuation, "&" and simple plurals don't matter. "Bangalore" and "Bengaluru" are still two cities.
+- **People outside the club** see how many founders have a seat, and nothing else.
+- **Accepting shows both founders each other's links**, and the page says so before they agree. Otherwise the person who asked would never know.
+- **Declining is silent.** The request looks open to the sender until it expires after 30 days, and they can't ask again before that.
+- **10 requests a day**, counted in MongoDB, so restarts and leaving the club don't reset it.
+- **Emails never show anyone's address.** The booking link and LinkedIn are not in the page's data either until both agree.
+- **When an admin frees a seat**, the founder keeps their card, but it is out of the list until they claim a seat again.
+- **Browser tests run side by side** on a developer's computer, so they take about 80 seconds.
+
+**Env vars added:** `SES_FROM`, `SES_CONFIGURATION_SET`, `FLARE_ADMIN_EMAILS`, `SES_BASE_URL` (tests only).
+
+**Not tested yet:** a real SES email.

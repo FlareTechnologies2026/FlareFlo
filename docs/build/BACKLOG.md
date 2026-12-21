@@ -15,3 +15,5 @@ Things found while building that belong to a later phase.
 - **Deleted drafts.** When the founder deletes a draft in Gmail, FlareFlo still shows it as saved to drafts.
 - **Interested investors and Zoho.** With "save interested people to Zoho" on, an investor who answers "interested" is saved as a sales lead too. Decide if investors belong in the CRM.
 - **Deck slides that are images.** We ask for an export with selectable text. Reading images with Claude is possible, but costs more.
+- **City names with two spellings**, such as Bangalore and Bengaluru, count as two cities in the founders' club. An admin can free the double seat. A fixed list of cities would solve it.
+- **An email when a 1:1 request is accepted.** The founder who asked sees it on the page only.

@@ -1,14 +1,16 @@
-import { MongoMemoryServer } from 'mongodb-memory-server';
+import { MongoMemoryReplSet, MongoMemoryServer } from 'mongodb-memory-server';
 import mongoose from 'mongoose';
 import { afterAll, beforeAll, beforeEach } from 'vitest';
 import { User } from '@/server/db/models/user';
 import type { SessionUser } from '@/server/services/workspaces';
 
-/** Runs the test file against a real, throwaway MongoDB. */
-export function setupTestDb() {
-  let server: MongoMemoryServer;
+/** Runs the test file against a real, throwaway MongoDB. Transactions need a replica set. */
+export function setupTestDb({ transactions = false } = {}) {
+  let server: MongoMemoryServer | MongoMemoryReplSet;
   beforeAll(async () => {
-    server = await MongoMemoryServer.create();
+    server = transactions
+      ? await MongoMemoryReplSet.create({ replSet: { count: 1 } })
+      : await MongoMemoryServer.create();
     await mongoose.connect(server.getUri('test'));
     // What `connectDb` returns, so the job queue uses this database too.
     Object.assign(globalThis, { __flarefloDb: Promise.resolve(mongoose) });
