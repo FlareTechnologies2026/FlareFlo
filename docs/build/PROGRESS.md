@@ -164,3 +164,39 @@ Tests need no setup. They download and run a throwaway MongoDB. For browser test
 **Env vars added:** `ZOHO_CLIENT_ID`, `ZOHO_CLIENT_SECRET`, `ZOHO_BASE_URL` (tests only).
 
 **Not tested yet:** real Gmail replies, real Zoho (India) and real tagging by Claude. Tests use stand-ins built from the docs.
+
+## Phase 7: Raise money
+
+**Built:** the raise answers, deck upload and feedback with every version kept, investor search in Apollo, fit with a reason, investor emails, and the Raise money page. Investor emails use the same Approve and send page, Gmail delivery and reply tracking as customer emails.
+
+**S3 setup**
+1. Create a bucket in the region of the server, such as `ap-south-1`. Keep **Block all public access** on, ACLs off, and default encryption (SSE-S3) on.
+2. Put its name in `S3_BUCKET` and the region in `AWS_REGION`.
+3. Give the EC2 instance role this policy. There are no AWS keys in the app.
+
+```json
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Effect": "Allow",
+      "Action": ["s3:PutObject", "s3:GetObject", "s3:DeleteObject"],
+      "Resource": "arn:aws:s3:::BUCKET_NAME/workspaces/*"
+    }
+  ]
+}
+```
+
+To upload decks on your own computer, sign in with the AWS CLI (`aws login` or `aws sso login`) and use a separate test bucket.
+
+**Decisions**
+- **Investors are searched where they are.** The search takes "Where should investors be?" and never "based in". A test guards this.
+- **Decks have no web address.** They are downloaded through `/api/decks/<id>`, which checks the workspace. There are no signed links to leak.
+- **Uploads go through the server**, so we can check the size, the first bytes and the text before anything is stored. An image-only PDF is refused and not kept.
+- **No booking link needed** for investor emails: they offer to send the deck. Any link Claude adds is removed.
+- **An unclear rating becomes "maybe"**, never "strong".
+- **Decks are never sent by FlareFlo.** The page says so.
+
+**Env vars added:** `S3_BUCKET`, `AWS_REGION`, `S3_BASE_URL` (tests only).
+
+**Not tested yet:** a real S3 bucket, real investor results from Apollo, and real deck feedback from Claude. Tests use stand-ins.

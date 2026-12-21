@@ -3,7 +3,7 @@
 import { LoaderCircle } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { useEffect, useRef, useState, useTransition } from 'react';
+import { useEffect, useState, useTransition } from 'react';
 import { toast } from 'sonner';
 import { EmptyCard } from '@/components/empty-card';
 import { FitChip } from '@/components/fit-chip';
@@ -22,13 +22,13 @@ import {
   TableRow,
 } from '@/components/ui/table';
 import { useFailureToast } from '@/components/use-failure-toast';
+import { useFollowBatch } from '@/components/use-follow-batch';
 import { FITS, LEAD_STATUSES, STATUS_LABEL, type LeadFilter, type LeadRow } from '@/lib/leads';
 import type { LeadList } from '@/server/services/leads';
 import type { BatchProgress } from '@/server/services/writing';
 import { findBuyers, getHotAndWarm, rescoreLeads, writeMessages } from './actions';
 import { AddLead } from './add-lead';
 
-const POLL_MS = 3000;
 const SEARCH_DELAY_MS = 400;
 
 interface LeadsProps {
@@ -46,37 +46,7 @@ export function Leads({ list, filter, chips, batch }: LeadsProps) {
   const [navigating, startNavigation] = useTransition();
   const { rows, total, found, page, pages, scoring } = list;
 
-  const writing = batch?.status === 'running';
-  const following = useRef<string>(undefined);
-
-  useEffect(() => {
-    if (!scoring && !writing) return;
-    const timer = setInterval(() => router.refresh(), POLL_MS);
-    return () => clearInterval(timer);
-  }, [scoring, writing, router]);
-
-  // Goes to the messages once the job this page was following is finished.
-  useEffect(() => {
-    if (!batch) return;
-    if (batch.status === 'running') {
-      following.current = batch.id;
-      return;
-    }
-    if (following.current !== batch.id) return;
-    following.current = undefined;
-    const { written, total: asked, error } = batch;
-    if (error) toast.error(error);
-    if (!written) {
-      if (!error) toast.error("Claude couldn't write these messages. Try again.");
-      return;
-    }
-    const missed = asked - written;
-    toast.success(
-      `${written} ${written === 1 ? 'message' : 'messages'} written, waiting for your OK.` +
-        (missed ? ` ${missed} could not be written. Select them and try again.` : ''),
-    );
-    router.push(`/approvals?batch=${batch.id}`);
-  }, [batch, router]);
+  const { writing, follow } = useFollowBatch(batch, scoring, 'customer');
 
   function show(change: Partial<LeadFilter>) {
     const next = { ...filter, page: 1, ...change };
@@ -122,7 +92,7 @@ export function Leads({ list, filter, chips, batch }: LeadsProps) {
     const result = await writeMessages([...selected]).catch(() => null);
     setBusy(null);
     if (!result?.ok) return showFailure(result);
-    following.current = result.data.batchId;
+    follow(result.data.batchId);
     setSelected(new Set());
     if (result.data.skipped) {
       toast.info(
@@ -255,7 +225,7 @@ export function Leads({ list, filter, chips, batch }: LeadsProps) {
                 {(writing || busy === 'writing') && (
                   <LoaderCircle aria-hidden="true" className="animate-spin" />
                 )}
-                {writing
+                {writing && batch
                   ? `Writing… ${batch.written} of ${batch.total}`
                   : `Write messages for ${selected.size} selected`}
               </Button>

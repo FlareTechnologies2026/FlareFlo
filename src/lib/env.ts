@@ -18,10 +18,14 @@ const envSchema = z.object({
   ANTHROPIC_API_KEY: optional(z.string().min(1)),
   ZOHO_CLIENT_ID: optional(z.string().min(1)),
   ZOHO_CLIENT_SECRET: optional(z.string().min(1)),
+  /** Pitch decks. Without them the app runs, but decks can't be uploaded. */
+  S3_BUCKET: optional(z.string().min(3)),
+  AWS_REGION: optional(z.string().min(1)),
   /** Only for tests, to point at stand-in servers. */
   APOLLO_BASE_URL: optional(z.url({ protocol: /^https?$/ })),
   GOOGLE_BASE_URL: optional(z.url({ protocol: /^https?$/ })),
   ZOHO_BASE_URL: optional(z.url({ protocol: /^https?$/ })),
+  S3_BASE_URL: optional(z.url({ protocol: /^https?$/ })),
 });
 
 export type Env = z.infer<typeof envSchema>;

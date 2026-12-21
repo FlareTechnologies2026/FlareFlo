@@ -6,6 +6,7 @@ import { connectDb } from '@/server/db/connect';
 /** Every job and the data it carries. */
 export interface Jobs {
   'score-leads': { workspaceId: string; leadIds: string[] };
+  'score-investors': { workspaceId: string; leadIds: string[] };
   'write-messages': { workspaceId: string; batchId: string };
   /** `everything` is "Check now": look at all conversations, also ones checked recently. */
   'check-replies': { workspaceId: string; everything: boolean };

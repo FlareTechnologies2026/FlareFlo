@@ -7,6 +7,7 @@ const FIX_LINK: Record<string, [label: string, href: string]> = {
   needs_reauth: ['Open Settings', '/settings#tools'],
   no_titles: ['Add them', '/ideal-customer'],
   no_sell: ['Add it', '/ideal-customer'],
+  no_raise: ['Add it', '/investors'],
   no_booking_link: ['Open Settings', '/settings'],
 };
 

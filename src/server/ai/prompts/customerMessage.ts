@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { NOTE_LIMIT } from '@/lib/queue';
+import { cleanBody, cut, firstName, oneLine, removeLinks } from '../text';
 
 export const BATCH_SIZE = 8;
 
@@ -31,8 +32,6 @@ interface Input {
   }[];
 }
 
-const firstName = (name: string) => name.trim().split(/\s+/)[0] ?? '';
-
 export function build({ senderName, sell, problem, proof, bookingUrl, leads }: Input) {
   return {
     system: `You write outreach for ${senderName || 'the founder'}, whose company: ${sell}
@@ -50,21 +49,6 @@ Return only JSON: {"messages":[{"id":"","note":"","subject":"","body":""}]}`,
   };
 }
 
-// Digits, # and * count as emoji parts in Unicode, and ©, ® and ™ are normal in company names.
-const EMOJI = /(?![©®™])\p{Extended_Pictographic}|\p{Regional_Indicator}/u;
-const EMOJIS = new RegExp(`(?:${EMOJI.source}|[\\u200d\\ufe0f])+`, 'gu');
-// A bare "acme.io" stays: it is often the name of the company.
-const LINK = /\b(?:https?:\/\/|www\.)\S+|\b(?:[a-z\d-]+\.)+[a-z]{2,}\/\S*/gi;
-
-const oneLine = (text: string) => text.replace(EMOJIS, '').replace(/\s+/g, ' ').trim();
-
-function cut(text: string, limit: number) {
-  if (text.length <= limit) return text;
-  const short = text.slice(0, limit + 1);
-  const lastSpace = short.lastIndexOf(' ');
-  return short.slice(0, lastSpace > limit / 2 ? lastSpace : limit).trimEnd();
-}
-
 /** Puts the booking link before the sign-off if Claude left it out. */
 function withLink(body: string, bookingUrl: string) {
   if (body.includes(bookingUrl)) return body;
@@ -79,16 +63,11 @@ function withLink(body: string, bookingUrl: string) {
  * the note, the booking link in the body, no emojis. Null if something is missing.
  */
 export function tidy(raw: Message, bookingUrl: string): Message | null {
-  const fullNote = oneLine(raw.note.replace(LINK, ''));
+  const fullNote = oneLine(removeLinks(raw.note));
   if (fullNote.length > NOTE_LIMIT) console.warn('Claude wrote a note that was too long');
   const note = cut(fullNote, NOTE_LIMIT);
   const subject = cut(oneLine(raw.subject), 200);
-  const body = raw.body
-    .split(/\r?\n/)
-    .filter((line) => !EMOJI.test(line))
-    .join('\n')
-    .replace(/\n{3,}/g, '\n\n')
-    .trim();
+  const body = cleanBody(raw.body);
   if (!note || !subject || !body) return null;
   return { note, subject, body: withLink(body, bookingUrl) };
 }

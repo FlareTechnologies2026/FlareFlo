@@ -43,12 +43,17 @@ const connect = ({ workspaceId, userId }: queue.Actor) =>
     meta: { address: 'riya@acme.com' },
   });
 
-async function approved(by: queue.Actor, count: number, onApprove: OnApprove) {
+async function approved(
+  by: queue.Actor,
+  count: number,
+  onApprove: OnApprove,
+  kind: 'customer' | 'investor' = 'customer',
+) {
   const ids: string[] = [];
   for (let i = 0; i < count; i++) {
     const lead = await Lead.create({
       workspaceId: by.workspaceId,
-      kind: 'customer',
+      kind,
       source: 'manual',
       name: `P${i}`,
       status: 'queued',
@@ -57,7 +62,7 @@ async function approved(by: queue.Actor, count: number, onApprove: OnApprove) {
       workspaceId: by.workspaceId,
       leadId: lead._id,
       batchId: new Types.ObjectId(),
-      kind: 'customer',
+      kind,
       subject: 'Hi',
       body: 'Text',
       to: `p${i}@x.com`,
@@ -105,6 +110,15 @@ describe('drafts', () => {
     expect(gmailThreadId).toBe('t1');
     expect((await Lead.findById(leadId).lean())?.status).toBe('drafted');
   });
+});
+
+it('sends investor emails the same way as customer emails', async () => {
+  const by = await makeWorkspace('send');
+  await connect(by);
+  const [id] = await approved(by, 1, 'send', 'investor');
+  await delivery.deliverDue();
+  expect(sendMessage).toHaveBeenCalledTimes(1);
+  expect(await item(id)).toMatchObject({ kind: 'investor', status: 'sent' });
 });
 
 describe('never twice', () => {

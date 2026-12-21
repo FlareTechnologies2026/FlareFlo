@@ -5,6 +5,7 @@ import { MongoMemoryServer } from 'mongodb-memory-server';
 import { FAKE_APOLLO_PORT, startFakeApollo } from './fake-apollo';
 import { FAKE_CLAUDE_PORT, startFakeClaude } from './fake-claude';
 import { FAKE_GOOGLE_URL, startFakeGoogle } from './fake-google';
+import { FAKE_S3_URL, startFakeS3 } from './fake-s3';
 import { FAKE_ZOHO_URL, startFakeZoho } from './fake-zoho';
 import { MONGO_PORT, MONGODB_URI } from './db';
 
@@ -23,6 +24,11 @@ const env = {
   ZOHO_BASE_URL: FAKE_ZOHO_URL,
   ZOHO_CLIENT_ID: 'e2e-zoho-id',
   ZOHO_CLIENT_SECRET: 'e2e-zoho-secret',
+  S3_BUCKET: 'e2e-decks',
+  AWS_REGION: 'ap-south-1',
+  S3_BASE_URL: FAKE_S3_URL,
+  AWS_ACCESS_KEY_ID: 'e2e',
+  AWS_SECRET_ACCESS_KEY: 'e2e',
   APP_URL: 'http://localhost:3100',
   AUTH_URL: 'http://localhost:3100',
 };
@@ -34,6 +40,7 @@ async function main() {
   startFakeApollo();
   startFakeGoogle();
   startFakeZoho();
+  startFakeS3();
   const mongo = await MongoMemoryServer.create({ instance: { port: MONGO_PORT } });
   const app = spawn(process.execPath, [next, 'start', '-p', '3100'], { env, stdio: 'inherit' });
   const worker = spawn(process.execPath, ['node_modules/tsx/dist/cli.mjs', 'worker.ts'], {

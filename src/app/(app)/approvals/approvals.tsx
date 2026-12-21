@@ -112,10 +112,10 @@ export function Approvals({
   useEffect(() => {
     if (!justWritten || asked.current) return;
     asked.current = true;
-    router.replace('/approvals');
+    router.replace(`/approvals?kind=${kind}`);
     router.refresh(); // the menu's waiting count
     if (mode === 'auto' && isAdmin && withEmail) queueMicrotask(approveRest);
-  }, [justWritten, mode, isAdmin, withEmail, approveRest, router]);
+  }, [justWritten, kind, mode, isAdmin, withEmail, approveRest, router]);
 
   async function approveTicked() {
     const ok = await confirm({
