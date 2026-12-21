@@ -24,6 +24,7 @@ export type AuditAction =
   | 'reply_tracking.changed'
   | 'reply.tagged'
   | 'reply.saved_to_crm'
+  | 'deck.uploaded'
   | 'review_mode.changed';
 
 /** Never put secrets or message bodies in `details`. */

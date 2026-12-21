@@ -31,6 +31,23 @@ function answerTo(prompt: string): object {
       })),
     };
   }
+  if (prompt.includes('"investors"')) {
+    return {
+      investors: ids.map((id, i) => ({
+        id,
+        fit: ['strong', 'good', 'maybe'][i % 3],
+        why: 'Partners at seed funds back companies like yours.',
+      })),
+    };
+  }
+  if (prompt.includes('"oneLine"')) {
+    return {
+      score: 7,
+      oneLine: 'A clear story with real customers.',
+      strengths: ['You show 40 paying clinics.', 'Growth is clear.', 'The ask is clear.'],
+      fixes: ['Add a slide about the team.', 'Say who you compete with.', 'Show your prices.'],
+    };
+  }
   if (prompt.includes('"messages"')) {
     return {
       messages: ids.map((id) => ({

@@ -1,7 +1,7 @@
 import type { Agenda } from 'agenda';
 import { deliverDue } from '@/server/services/delivery';
 import { checkAllWorkspaces, checkReplies, failCheck } from '@/server/services/replies';
-import { failScoring, scoreLeads } from '@/server/services/scoring';
+import { failInvestors, failScoring, scoreInvestors, scoreLeads } from '@/server/services/scoring';
 import { failWriting, writeMessages } from '@/server/services/writing';
 import { defineJob } from './agenda';
 
@@ -15,6 +15,7 @@ export const finishDelivery = async () => delivering;
 /** Called by the worker only. The web process just adds jobs. */
 export function registerJobs(agenda: Agenda) {
   defineJob(agenda, 'score-leads', scoreLeads, failScoring);
+  defineJob(agenda, 'score-investors', scoreInvestors, failInvestors);
   defineJob(agenda, 'write-messages', writeMessages, failWriting);
   defineJob(agenda, 'check-replies', checkReplies, failCheck);
   agenda.define('check-all-replies', () =>

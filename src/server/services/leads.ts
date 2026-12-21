@@ -7,6 +7,7 @@ import {
   type LeadStatus,
   type NewLead,
 } from '@/lib/leads';
+import type { Kind } from '@/lib/queue';
 import { Icp } from '@/server/db/models/icp';
 import { Lead } from '@/server/db/models/lead';
 import {
@@ -38,37 +39,40 @@ function personKey({ name, company }: { name: string; company: string }) {
   return `${first} ${rest.at(-1)?.[0] ?? ''}|${company.trim().toLowerCase()}`;
 }
 
-async function knownPeople(workspaceId: string) {
-  const leads = await Lead.find(customers(workspaceId), 'apolloId name company').lean();
+async function knownPeople(workspaceId: string, kind: Kind) {
+  const leads = await Lead.find({ workspaceId, kind }, 'apolloId name company').lean();
   return {
     ids: new Set(leads.map((l) => l.apolloId).filter(Boolean)),
     keys: new Set(leads.map(personKey)),
   };
 }
 
+interface Search {
+  kind: Kind;
+  filters: SearchFilters;
+  /** Where the last search stopped. */
+  cursor?: { key: string; page: number } | null;
+  saveCursor: (cursor: { key: string; page: number }) => Promise<unknown>;
+  /** Company names to leave out. */
+  exclude?: string[];
+}
+
 /** Searches Apollo for people we don't have yet, saves them and asks for scores. */
-export async function findBuyers(workspaceId: string) {
-  const icp = await Icp.findOne({ workspaceId }).lean();
-  if (!icp?.titles.length) {
-    throw new AppError('no_titles', 'Add the job titles you sell to first.');
-  }
-  const filters: SearchFilters = {
-    titles: icp.titles,
-    places: icp.places,
-    sizes: icp.sizes,
-    industries: icp.industries,
-  };
-  const room = MAX_LEADS - (await Lead.countDocuments(customers(workspaceId)));
+export async function findPeople(
+  workspaceId: string,
+  { kind, filters, cursor, saveCursor, exclude = [] }: Search,
+) {
+  const room = MAX_LEADS - (await Lead.countDocuments({ workspaceId, kind }));
   if (room <= 0) throw limitReached();
 
   const key = createHash('sha256').update(JSON.stringify(filters)).digest('hex');
-  let page = icp.searchCursor?.key === key ? icp.searchCursor.page : 1;
+  let page = cursor?.key === key ? cursor.page : 1;
   const [known, doNotContact] = await Promise.all([
-    knownPeople(workspaceId),
+    knownPeople(workspaceId, kind),
     getDoNotContact(workspaceId),
     Lead.init(), // the unique index must exist first
   ]);
-  const excluded = icp.exclude.map((name) => name.toLowerCase());
+  const excluded = exclude.map((name) => name.toLowerCase());
 
   const isNew = (person: ApolloPerson) => {
     const company = person.company.toLowerCase();
@@ -85,18 +89,34 @@ export async function findBuyers(workspaceId: string) {
   for (let tries = 0; tries < PAGES_PER_SEARCH && !added && page <= LAST_PAGE; tries++) {
     const people = await searchPeople(workspaceId, filters, page);
     if (!people.length) break;
-    const ids = await insertLeads(workspaceId, people.filter(isNew).slice(0, room));
+    const ids = await insertLeads(workspaceId, kind, people.filter(isNew).slice(0, room));
     page++;
-    await Icp.updateOne({ workspaceId }, { searchCursor: { key, page } }, { timestamps: false });
-    await requestScores(workspaceId, ids);
+    await saveCursor({ key, page });
+    await requestScores(workspaceId, ids, kind);
     added = ids.length;
   }
   return { added };
 }
 
-async function insertLeads(workspaceId: string, people: ApolloPerson[]) {
+export async function findBuyers(workspaceId: string) {
+  const icp = await Icp.findOne({ workspaceId }).lean();
+  if (!icp?.titles.length) {
+    throw new AppError('no_titles', 'Add the job titles you sell to first.');
+  }
+  const { titles, places, sizes, industries, exclude, searchCursor } = icp;
+  return findPeople(workspaceId, {
+    kind: 'customer',
+    filters: { titles, places, sizes, industries },
+    cursor: searchCursor,
+    saveCursor: (cursor) =>
+      Icp.updateOne({ workspaceId }, { searchCursor: cursor }, { timestamps: false }),
+    exclude,
+  });
+}
+
+async function insertLeads(workspaceId: string, kind: Kind, people: ApolloPerson[]) {
   if (!people.length) return [];
-  const docs = people.map((p) => new Lead({ ...p, ...customers(workspaceId), source: 'apollo' }));
+  const docs = people.map((p) => new Lead({ ...p, workspaceId, kind, source: 'apollo' }));
   try {
     await Lead.insertMany(docs, { ordered: false });
     return docs.map((d) => String(d._id));
@@ -129,23 +149,25 @@ export async function addLead(workspaceId: string, input: NewLead) {
 
 const escapeRegex = (value: string) => value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
-function query(workspaceId: string, { fit, status, q }: Omit<LeadFilter, 'page'>) {
+function query(workspaceId: string, { fit, status, q }: Omit<LeadFilter, 'page'>, kind: Kind) {
   const text = { $regex: escapeRegex(q), $options: 'i' };
   return {
-    ...customers(workspaceId),
+    workspaceId,
+    kind,
     ...(fit && { score: fit }),
     ...(status && { status }),
     ...(q && { $or: [{ name: text }, { company: text }] }),
   };
 }
 
-export async function listLeads(workspaceId: string, filter: LeadFilter) {
-  const matching = query(workspaceId, filter);
+export async function listLeads(workspaceId: string, filter: LeadFilter, kind: Kind = 'customer') {
+  const all = { workspaceId, kind };
+  const matching = query(workspaceId, filter, kind);
   const since = new Date(Date.now() - SCORING_TIMEOUT_MS);
   const [total, found, scoring] = await Promise.all([
-    Lead.countDocuments(customers(workspaceId)),
+    Lead.countDocuments(all),
     Lead.countDocuments(matching),
-    Lead.exists({ ...customers(workspaceId), scoreRequestedAt: { $gt: since } }),
+    Lead.exists({ ...all, scoreRequestedAt: { $gt: since } }),
   ]);
   const pages = Math.max(1, Math.ceil(found / PAGE_SIZE));
   const page = Math.min(filter.page, pages);
@@ -179,7 +201,12 @@ export type LeadList = Awaited<ReturnType<typeof listLeads>>;
 /** Ids of every new hot or warm lead that matches the filters, on all pages. */
 export async function hotAndWarmIds(workspaceId: string, filter: Omit<LeadFilter, 'page'>) {
   const leads = await Lead.find(
-    { $and: [query(workspaceId, filter), { status: 'new', score: { $in: ['hot', 'warm'] } }] },
+    {
+      $and: [
+        query(workspaceId, filter, 'customer'),
+        { status: 'new', score: { $in: ['hot', 'warm'] } },
+      ],
+    },
     '_id',
   ).lean();
   return leads.map((l) => String(l._id));
