@@ -1,13 +1,14 @@
 /** Builds and starts the app against a throwaway MongoDB. Playwright runs this. */
 import { spawn, spawnSync } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
-import { MongoMemoryServer } from 'mongodb-memory-server';
+import { MongoMemoryReplSet } from 'mongodb-memory-server';
 import { FAKE_APOLLO_PORT, startFakeApollo } from './fake-apollo';
 import { FAKE_CLAUDE_PORT, startFakeClaude } from './fake-claude';
 import { FAKE_GOOGLE_URL, startFakeGoogle } from './fake-google';
 import { FAKE_S3_URL, startFakeS3 } from './fake-s3';
+import { FAKE_SES_URL, startFakeSes } from './fake-ses';
 import { FAKE_ZOHO_URL, startFakeZoho } from './fake-zoho';
-import { MONGO_PORT, MONGODB_URI } from './db';
+import { ADMIN_EMAIL, MONGO_PORT, MONGODB_URI } from './db';
 
 const next = 'node_modules/next/dist/bin/next';
 const env = {
@@ -27,6 +28,9 @@ const env = {
   S3_BUCKET: 'e2e-decks',
   AWS_REGION: 'ap-south-1',
   S3_BASE_URL: FAKE_S3_URL,
+  SES_BASE_URL: FAKE_SES_URL,
+  SES_FROM: 'FlareFlo <club@flaretechnologies.in>',
+  FLARE_ADMIN_EMAILS: ADMIN_EMAIL,
   AWS_ACCESS_KEY_ID: 'e2e',
   AWS_SECRET_ACCESS_KEY: 'e2e',
   APP_URL: 'http://localhost:3100',
@@ -41,7 +45,11 @@ async function main() {
   startFakeGoogle();
   startFakeZoho();
   startFakeS3();
-  const mongo = await MongoMemoryServer.create({ instance: { port: MONGO_PORT } });
+  startFakeSes();
+  const mongo = await MongoMemoryReplSet.create({
+    replSet: { count: 1 }, // transactions need one
+    instanceOpts: [{ port: MONGO_PORT }],
+  });
   const app = spawn(process.execPath, [next, 'start', '-p', '3100'], { env, stdio: 'inherit' });
   const worker = spawn(process.execPath, ['node_modules/tsx/dist/cli.mjs', 'worker.ts'], {
     env,

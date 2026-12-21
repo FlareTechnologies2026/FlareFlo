@@ -1,5 +1,6 @@
 import type { Agenda } from 'agenda';
 import { deliverDue } from '@/server/services/delivery';
+import { failNotice, notifyIntro } from '@/server/services/network';
 import { checkAllWorkspaces, checkReplies, failCheck } from '@/server/services/replies';
 import { failInvestors, failScoring, scoreInvestors, scoreLeads } from '@/server/services/scoring';
 import { failWriting, writeMessages } from '@/server/services/writing';
@@ -18,6 +19,7 @@ export function registerJobs(agenda: Agenda) {
   defineJob(agenda, 'score-investors', scoreInvestors, failInvestors);
   defineJob(agenda, 'write-messages', writeMessages, failWriting);
   defineJob(agenda, 'check-replies', checkReplies, failCheck);
+  defineJob(agenda, 'notify-intro', notifyIntro, failNotice);
   agenda.define('check-all-replies', () =>
     checkAllWorkspaces().catch((error: unknown) => console.error('Reply check failed', error)),
   );

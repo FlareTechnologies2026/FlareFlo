@@ -10,6 +10,7 @@ export interface Jobs {
   'write-messages': { workspaceId: string; batchId: string };
   /** `everything` is "Check now": look at all conversations, also ones checked recently. */
   'check-replies': { workspaceId: string; everything: boolean };
+  'notify-intro': { requestId: string };
 }
 
 const MAX_RETRIES = 2;

@@ -21,11 +21,25 @@ const envSchema = z.object({
   /** Pitch decks. Without them the app runs, but decks can't be uploaded. */
   S3_BUCKET: optional(z.string().min(3)),
   AWS_REGION: optional(z.string().min(1)),
+  /** Email notices to founders. Without it the app runs, but only shows requests in the app. */
+  SES_FROM: optional(z.string().min(3)),
+  SES_CONFIGURATION_SET: optional(z.string().min(1)),
+  /** People of FlareFlo itself, who can open /admin. Separate with commas. */
+  FLARE_ADMIN_EMAILS: z
+    .string()
+    .default('')
+    .transform((v) =>
+      v
+        .toLowerCase()
+        .split(/[,\s]+/)
+        .filter(Boolean),
+    ),
   /** Only for tests, to point at stand-in servers. */
   APOLLO_BASE_URL: optional(z.url({ protocol: /^https?$/ })),
   GOOGLE_BASE_URL: optional(z.url({ protocol: /^https?$/ })),
   ZOHO_BASE_URL: optional(z.url({ protocol: /^https?$/ })),
   S3_BASE_URL: optional(z.url({ protocol: /^https?$/ })),
+  SES_BASE_URL: optional(z.url({ protocol: /^https?$/ })),
 });
 
 export type Env = z.infer<typeof envSchema>;

@@ -40,6 +40,9 @@ function answerTo(prompt: string): object {
       })),
     };
   }
+  if (prompt.includes('"categories"')) {
+    return { categories: ['Marketing for clinics', 'Podcast ads', 'Email marketing'] };
+  }
   if (prompt.includes('"oneLine"')) {
     return {
       score: 7,

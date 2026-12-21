@@ -1,6 +1,7 @@
 import 'server-only';
-import { redirect } from 'next/navigation';
+import { notFound, redirect } from 'next/navigation';
 import { cache } from 'react';
+import { getEnv } from '@/lib/env';
 import { Forbidden } from '@/lib/errors';
 import { hasRole, type Role } from '@/lib/roles';
 import { connectDb } from '@/server/db/connect';
@@ -26,6 +27,16 @@ export const requireWorkspace = cache(async () => {
   await connectDb();
   return { user, ...(await resolveWorkspace(user)) };
 });
+
+/** For FlareFlo's own team, listed in FLARE_ADMIN_EMAILS. Others see a normal "not found" page. */
+export async function requireFlareAdmin() {
+  const context = await requireWorkspace();
+  if (!isFlareAdmin(context.user.email)) notFound();
+  return context;
+}
+
+export const isFlareAdmin = (email: string) =>
+  getEnv().FLARE_ADMIN_EMAILS.includes(email.toLowerCase());
 
 /** Like `requireWorkspace`, but throws a 403 when the user's role is too low. */
 export async function requireRole(minimum: Role) {
