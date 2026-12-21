@@ -127,7 +127,7 @@ test('write 20 messages, edit, find an email, skip and approve', async ({ page, 
   await page.getByRole('checkbox', { name: /Person6 / }).click();
   await page.getByRole('button', { name: 'Approve selected' }).click();
   await page.getByRole('dialog').getByRole('button', { name: 'Approve' }).click();
-  await expect(page.getByText('2 messages approved.')).toBeVisible();
+  await expect(page.getByText('2 of 2 approved.')).toBeVisible();
   await expect(page.getByRole('link', { name: 'Approve 15 waiting' })).toBeVisible();
 
   await page.getByRole('link', { name: 'Show done (5)' }).click();
@@ -152,9 +152,25 @@ test('skip review asks once after writing, then approves everyone with an email'
   await write(page, 2);
   await expect(page.getByRole('dialog')).toContainText('Skip review is on. Save 2 drafts?');
   await page.getByRole('dialog').getByRole('button', { name: 'Approve all' }).click();
-  await expect(page.getByText('2 messages approved.')).toBeVisible();
+  await expect(page.getByText('2 of 2 approved.')).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Nothing waiting' })).toBeVisible();
   expect(
     await db().collection('auditlogs').findOne({ workspaceId, action: 'messages.bulk_approved' }),
   ).toMatchObject({ details: { via: 'auto', count: 2 } });
+});
+
+test('a member can edit and skip, but sees no way to approve', async ({ page, context }) => {
+  const { workspaceId } = await setUp(page, context, 1);
+  await write(page, 1);
+  await db()
+    .collection('memberships')
+    .updateOne({ workspaceId }, { $set: { role: 'member' } });
+  await page.reload();
+  await expect(card(page, 1).getByText('Your founder or an admin approves this.')).toBeVisible();
+  await expect(page.getByRole('button', { name: /Approve/ })).toHaveCount(0);
+  await expect(page.getByRole('checkbox')).toHaveCount(0);
+  await card(page, 1).getByLabel('Subject').fill('Better');
+  await expect(card(page, 1).getByText('Saved', { exact: true })).toBeVisible();
+  await card(page, 1).getByRole('button', { name: 'Skip' }).click();
+  await expect(page.getByRole('heading', { name: 'Nothing waiting' })).toBeVisible();
 });

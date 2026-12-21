@@ -1,21 +1,34 @@
 import { model, models, Schema, type InferSchemaType, type Model } from 'mongoose';
-import { REVIEW_MODES } from '@/lib/queue';
+import { ON_APPROVE, REVIEW_MODES } from '@/lib/queue';
 
 const settingsSchema = new Schema(
   {
     senderName: { type: String, default: '' },
     bookingUrl: { type: String, default: '' },
-    onApprove: { type: String, enum: ['draft', 'send'], default: 'draft', required: true },
+    onApprove: { type: String, enum: ON_APPROVE, default: 'draft', required: true },
     customerReviewMode: { type: String, enum: REVIEW_MODES, default: 'review', required: true },
     investorReviewMode: { type: String, enum: REVIEW_MODES, default: 'review', required: true },
     dailySendCap: { type: Number, default: 50, required: true },
     emailFooter: { type: String, default: '' },
+    /** Whose Gmail sends. The owner's when empty. */
+    mailboxUserId: { type: Schema.Types.ObjectId, ref: 'User' },
   },
   { _id: false },
 );
 
 const count = { type: Number, default: 0 };
 const countsSchema = new Schema({ customer: count, investor: count }, { _id: false });
+
+const deliverySchema = new Schema(
+  {
+    paused: { type: Boolean, default: false },
+    /** The next email can go out from this moment on. */
+    nextSendAt: { type: Date, default: null },
+    /** When the current row of sends began, for "Sending 4 of 12". */
+    runStartedAt: { type: Date, default: null },
+  },
+  { _id: false },
+);
 
 const workspaceSchema = new Schema(
   {
@@ -25,8 +38,7 @@ const workspaceSchema = new Schema(
     isInitial: Boolean,
     /** Approvals per kind since its review mode last changed. */
     approvalCounts: { type: countsSchema, default: () => ({}) },
-    /** Email addresses and domains we must never write to. Phase 6 fills it from replies. */
-    doNotContact: { type: [String], default: [] },
+    delivery: { type: deliverySchema, default: () => ({}) },
     settings: { type: settingsSchema, default: () => ({}), required: true },
   },
   { timestamps: true },

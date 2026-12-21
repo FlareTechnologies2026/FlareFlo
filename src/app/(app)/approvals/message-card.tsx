@@ -16,8 +16,9 @@ import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
 import { SAVE_STATUS_TEXT, useAutosave } from '@/components/use-autosave';
 import { useFailureToast } from '@/components/use-failure-toast';
-import { NOTE_LIMIT, recipient, type Draft, type QueueCard } from '@/lib/queue';
+import { NOTE_LIMIT, recipient, type Draft, type OnApprove, type QueueCard } from '@/lib/queue';
 import { approveMessage, findEmail, saveDraft, skipMessage } from './actions';
+import { followDelivery } from './follow-delivery';
 
 const initials = (name: string) =>
   name
@@ -35,13 +36,23 @@ const linkedinSearch = ({ name, company }: QueueCard) =>
 
 interface MessageCardProps {
   card: QueueCard;
-  sending: boolean;
-  /** Undefined for members, who can't approve in bulk. */
-  selected: boolean | undefined;
+  onApprove: OnApprove;
+  /** True when the email reaches Gmail within seconds, so it's worth waiting for. */
+  quick: boolean;
+  /** Members can write, edit and skip, but not approve. */
+  canApprove: boolean;
+  selected: boolean;
   onSelect: (on: boolean) => void;
 }
 
-export function MessageCard({ card, sending, selected, onSelect }: MessageCardProps) {
+export function MessageCard({
+  card,
+  onApprove,
+  quick,
+  canApprove,
+  selected,
+  onSelect,
+}: MessageCardProps) {
   const router = useRouter();
   const confirm = useConfirm();
   const showFailure = useFailureToast();
@@ -127,14 +138,18 @@ export function MessageCard({ card, sending, selected, onSelect }: MessageCardPr
       router.refresh();
       return;
     }
-    const result = await approveMessage(id).catch(() => null);
+    const result = await approveMessage(id, onApprove).catch(() => null);
     if (!result?.ok) {
       setBusy(null);
       showFailure(result);
     } else if (result.data.status === 'approved_linkedin') {
       toast.success('Approved. Copy the LinkedIn note to send it.');
-    } else {
+    } else if (result.data.held) {
       toast.success('Approved. It waits here until Gmail is connected. Nothing was sent.');
+    } else if (quick) {
+      void followDelivery(id, name, () => router.refresh());
+    } else {
+      toast.success('Approved. It goes out in its turn. See the top of this page.');
     }
     router.refresh();
   }
@@ -157,7 +172,7 @@ export function MessageCard({ card, sending, selected, onSelect }: MessageCardPr
     ? 'Add an email to approve'
     : !draft.to.trim()
       ? 'Approve (LinkedIn only)'
-      : sending
+      : onApprove === 'send'
         ? 'Approve and send'
         : 'Approve and save to Gmail';
 
@@ -165,7 +180,7 @@ export function MessageCard({ card, sending, selected, onSelect }: MessageCardPr
     <Card role="article" aria-label={`Message to ${name}`} className="gap-5 p-5 shadow-none">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="flex min-w-0 items-center gap-3">
-          {selected !== undefined && (
+          {canApprove && (
             <Checkbox
               aria-label={`Select message to ${name}`}
               checked={selected}
@@ -294,10 +309,14 @@ export function MessageCard({ card, sending, selected, onSelect }: MessageCardPr
         <Button variant="outline" onClick={skip} disabled={busy !== null}>
           Skip
         </Button>
-        <Button onClick={approve} disabled={busy !== null || needsEmail}>
-          {busy === 'approve' && <LoaderCircle aria-hidden="true" className="animate-spin" />}
-          {approveLabel}
-        </Button>
+        {canApprove ? (
+          <Button onClick={approve} disabled={busy !== null || needsEmail}>
+            {busy === 'approve' && <LoaderCircle aria-hidden="true" className="animate-spin" />}
+            {approveLabel}
+          </Button>
+        ) : (
+          <p className="text-muted-foreground text-sm">Your founder or an admin approves this.</p>
+        )}
       </div>
     </Card>
   );

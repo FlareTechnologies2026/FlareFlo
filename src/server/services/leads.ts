@@ -9,13 +9,13 @@ import {
 } from '@/lib/leads';
 import { Icp } from '@/server/db/models/icp';
 import { Lead } from '@/server/db/models/lead';
-import { Workspace } from '@/server/db/models/workspace';
 import {
   LAST_PAGE,
   searchPeople,
   type ApolloPerson,
   type SearchFilters,
 } from '@/server/integrations/apollo';
+import { getDoNotContact, isBlocked } from './do-not-contact';
 import { requestScores } from './scoring';
 
 export const MAX_LEADS = 2000;
@@ -31,21 +31,6 @@ const limitReached = () =>
     'lead_limit',
     `You have ${MAX_LEADS.toLocaleString('en-US')} people saved, which is the most for now.`,
   );
-
-/** True if the address, its domain, or a parent of its domain is on the list. */
-export function isBlocked(doNotContact: string[], { email = '', domain = '' }) {
-  const hosts = [email.split('@')[1] ?? '', domain].map((h) => h.toLowerCase()).filter(Boolean);
-  return doNotContact.some((entry) => {
-    const blocked = entry.trim().toLowerCase().replace(/^@/, '');
-    if (!blocked) return false;
-    if (blocked.includes('@')) return blocked === email.toLowerCase();
-    return hosts.some((host) => host === blocked || host.endsWith(`.${blocked}`));
-  });
-}
-
-export async function getDoNotContact(workspaceId: string) {
-  return (await Workspace.findById(workspaceId, 'doNotContact').lean())?.doNotContact ?? [];
-}
 
 /** Apollo shows "Tim H.", so a lead saved as "Tim Hunt" has to match that too. */
 function personKey({ name, company }: { name: string; company: string }) {

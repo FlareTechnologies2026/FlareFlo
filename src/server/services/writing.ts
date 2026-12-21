@@ -8,6 +8,7 @@ import { Workspace } from '@/server/db/models/workspace';
 import { WriteBatch } from '@/server/db/models/write-batch';
 import { generateJson } from '@/server/integrations/anthropic';
 import { enqueue, type Jobs } from '@/server/jobs/agenda';
+import { getDoNotContact, isBlocked } from './do-not-contact';
 
 /** A page stops following a writing job after this long. The job itself still runs. */
 const FOLLOW_MS = 60 * 60_000;
@@ -35,20 +36,26 @@ async function getFacts(workspaceId: string): Promise<Facts> {
   return { sell, problem, proof, bookingUrl, senderName: workspace?.settings.senderName ?? '' };
 }
 
-/** Starts writing to the chosen leads. Anyone who already has a message is left out. */
+/** Starts writing to the chosen leads. Leaves out anyone who already has a message or is blocked. */
 export async function requestMessages(
   by: { workspaceId: string; userId: string },
   leadIds: string[],
 ) {
   const { workspaceId, userId } = by;
   await getFacts(workspaceId); // say what is missing now, not later in the worker
+  const doNotContact = await getDoNotContact(workspaceId);
+  const chosen = await Lead.find({ workspaceId, _id: { $in: leadIds } }, 'email domain').lean();
+  const allowed = chosen.filter((lead) => !isBlocked(doNotContact, lead)).map((lead) => lead._id);
   const batchId = new Types.ObjectId();
   const { modifiedCount: total } = await Lead.updateMany(
-    { workspaceId, kind: 'customer', _id: { $in: leadIds }, status: 'new', writingBatchId: null },
+    { workspaceId, kind: 'customer', _id: { $in: allowed }, status: 'new', writingBatchId: null },
     { writingBatchId: batchId },
   );
   if (!total) {
-    throw new AppError('nothing_to_write', 'Everyone you selected already has a message.');
+    throw new AppError(
+      'nothing_to_write',
+      'Everyone you selected already has a message or is on your do-not-contact list.',
+    );
   }
   try {
     await WriteBatch.create({ _id: batchId, workspaceId, userId, kind: 'customer', total });

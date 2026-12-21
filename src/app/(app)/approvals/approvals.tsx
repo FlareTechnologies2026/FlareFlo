@@ -7,36 +7,53 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { toast } from 'sonner';
 import { useConfirm } from '@/components/confirm-provider';
 import { EmptyCard } from '@/components/empty-card';
-import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { useFailureToast } from '@/components/use-failure-toast';
 import {
   KINDS,
   MODE_LABEL,
-  QUEUE_STATUS_LABEL,
   REVIEW_MODES,
   type Kind,
+  type OnApprove,
   type ReviewMode,
 } from '@/lib/queue';
 import type { ActionResult } from '@/server/action-result';
+import type { Delivery } from '@/server/services/delivery';
 import type { Queue } from '@/server/services/queue';
 import { approveSelected, approveTheRest, changeReviewMode } from './actions';
+import { DeliveryPanel } from './delivery-panel';
+import { DoneItem } from './done-item';
 import { MessageCard } from './message-card';
 
 const KIND_LABEL: Record<Kind, string> = { customer: 'Customers', investor: 'Investors' };
 const messages = (n: number) => `${n} ${n === 1 ? 'message' : 'messages'}`;
 
+/** Nothing ahead of it, so the next email goes out within seconds. */
+const isQuiet = ({ sendsLeft, nextInSeconds, paused, limitReached }: Delivery) =>
+  !sendsLeft && !nextInSeconds && !paused && !limitReached;
+
 interface ApprovalsProps {
   queue: Queue;
+  delivery: Delivery;
+  userId: string;
   showDone: boolean;
   justWritten: boolean;
   isAdmin: boolean;
-  /** True when approving will send right away, false when it saves a Gmail draft. */
-  sending: boolean;
+  /** What approving does now: send right away, or save a Gmail draft. */
+  onApprove: OnApprove;
 }
 
-export function Approvals({ queue, showDone, justWritten, isAdmin, sending }: ApprovalsProps) {
+export function Approvals({
+  queue,
+  delivery,
+  userId,
+  showDone,
+  justWritten,
+  isAdmin,
+  onApprove,
+}: ApprovalsProps) {
+  const sending = onApprove === 'send';
   const router = useRouter();
   const confirm = useConfirm();
   const showFailure = useFailureToast();
@@ -60,10 +77,9 @@ export function Approvals({ queue, showDone, justWritten, isAdmin, sending }: Ap
         showFailure(result);
       } else {
         const { approved, left } = result.data;
-        toast.success(
-          `${messages(approved)} approved.` +
-            (left ? ` ${left} still ${left === 1 ? 'needs' : 'need'} a look.` : ''),
-        );
+        const text = `${approved} of ${approved + left} approved.`;
+        if (left) toast.error(`${text} The others are still here. Open one to see why.`);
+        else toast.success(text);
       }
       router.refresh();
     },
@@ -81,15 +97,15 @@ export function Approvals({ queue, showDone, justWritten, isAdmin, sending }: Ap
           }
         : {
             title: `Approve the other ${count}?`,
-            text: 'This approves every waiting message that has an email address, without showing you each one.',
+            text: `${sending ? 'They go out from your Gmail, one every 20 to 60 seconds.' : 'They are saved to your Gmail drafts.'} You won't see each one first.`,
             confirmLabel: 'Approve all',
           },
     );
     if (!ok) return;
     setBusy(true);
-    finishBulk(await approveTheRest(kind, withEmail).catch(() => null));
+    finishBulk(await approveTheRest(kind, withEmail, onApprove).catch(() => null));
     setBusy(false);
-  }, [confirm, finishBulk, kind, mode, sending, withEmail]);
+  }, [confirm, finishBulk, kind, mode, onApprove, sending, withEmail]);
 
   // "Skip review" asks once, when the founder arrives from a finished writing job.
   const asked = useRef(false);
@@ -104,12 +120,12 @@ export function Approvals({ queue, showDone, justWritten, isAdmin, sending }: Ap
   async function approveTicked() {
     const ok = await confirm({
       title: `Approve ${messages(selected.length)}?`,
-      text: 'Messages without an email address are approved for LinkedIn only.',
+      text: `${sending ? 'Emails go out from your Gmail, one every 20 to 60 seconds.' : 'Emails are saved to your Gmail drafts.'} Messages without an email address are approved for LinkedIn only.`,
       confirmLabel: 'Approve',
     });
     if (!ok) return;
     setBusy(true);
-    finishBulk(await approveSelected(kind, selected).catch(() => null));
+    finishBulk(await approveSelected(kind, selected, onApprove).catch(() => null));
     setTicked(new Set());
     setBusy(false);
   }
@@ -148,6 +164,8 @@ export function Approvals({ queue, showDone, justWritten, isAdmin, sending }: Ap
           </Link>
         ))}
       </nav>
+
+      <DeliveryPanel delivery={delivery} onApprove={onApprove} isAdmin={isAdmin} userId={userId} />
 
       <Card className="mb-4 flex-row flex-wrap items-center justify-between gap-4 p-5 shadow-none">
         <div>
@@ -188,7 +206,7 @@ export function Approvals({ queue, showDone, justWritten, isAdmin, sending }: Ap
         </fieldset>
       </Card>
 
-      {waiting > 0 && mode !== 'review' && (
+      {isAdmin && waiting > 0 && mode !== 'review' && (
         <div className="bg-soft mb-4 flex flex-wrap items-center justify-between gap-3 rounded-lg px-5 py-3.5">
           <p>
             {mode === 'auto' ? (
@@ -211,7 +229,7 @@ export function Approvals({ queue, showDone, justWritten, isAdmin, sending }: Ap
               </>
             )}
           </p>
-          {isAdmin && withEmail > 0 && (mode === 'auto' || !leftToReview) && (
+          {withEmail > 0 && (mode === 'auto' || !leftToReview) && (
             <Button size="sm" onClick={approveRest} disabled={busy}>
               Approve all {withEmail}
             </Button>
@@ -254,8 +272,10 @@ export function Approvals({ queue, showDone, justWritten, isAdmin, sending }: Ap
               <MessageCard
                 key={card.id}
                 card={card}
-                sending={sending}
-                selected={isAdmin ? ticked.has(card.id) : undefined}
+                onApprove={onApprove}
+                quick={!sending || isQuiet(delivery)}
+                canApprove={isAdmin}
+                selected={ticked.has(card.id)}
                 onSelect={(on) => tick(card.id, on)}
               />
             ))}
@@ -307,16 +327,7 @@ export function Approvals({ queue, showDone, justWritten, isAdmin, sending }: Ap
           {showDone && (
             <ul className="mt-3 divide-y border-y">
               {done.map((item) => (
-                <li
-                  key={item.id}
-                  className="flex flex-wrap items-center justify-between gap-2 py-2.5 text-sm"
-                >
-                  <span className="min-w-0 break-words">
-                    <b>{item.name}</b>
-                    {item.company && ` · ${item.company}`}
-                  </span>
-                  <Badge variant="secondary">{QUEUE_STATUS_LABEL[item.status]}</Badge>
-                </li>
+                <DoneItem key={item.id} item={item} onApprove={onApprove} isAdmin={isAdmin} />
               ))}
               {doneCount > done.length && (
                 <li className="text-muted-foreground py-2.5 text-sm">

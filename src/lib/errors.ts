@@ -54,6 +54,13 @@ export class ProviderError extends AppError {
   }
 }
 
+/** We asked a tool to do something once, and can't tell whether it did. Never retry this by itself. */
+export class OutcomeUnknown extends AppError {
+  constructor(message: string) {
+    super('outcome_unknown', message, 502);
+  }
+}
+
 export class AiOutputError extends AppError {
   constructor(message = 'Claude could not finish that. Try again.') {
     super('ai_output', message, 502);

@@ -1,4 +1,5 @@
 import { ConfirmProvider } from '@/components/confirm-provider';
+import { ConnectNotice } from '@/components/connect-notice';
 import { Sidebar } from '@/components/sidebar';
 import { Button } from '@/components/ui/button';
 import { signOutNow } from '@/server/auth/actions';
@@ -14,6 +15,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   ]);
   return (
     <ConfirmProvider>
+      <ConnectNotice />
       <div className="grid grid-cols-1 md:grid-cols-[240px_minmax(0,1fr)]">
         <Sidebar
           tools={tools}

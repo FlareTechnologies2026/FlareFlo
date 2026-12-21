@@ -5,6 +5,7 @@ import { objectId } from '@/lib/ids';
 import { KINDS } from '@/lib/queue';
 import { hasRole } from '@/lib/roles';
 import { requireWorkspace } from '@/server/auth/context';
+import { getDelivery } from '@/server/services/delivery';
 import { getQueue } from '@/server/services/queue';
 import { Approvals } from './approvals';
 
@@ -23,9 +24,12 @@ interface Props {
 }
 
 export default async function ApprovalsPage({ searchParams }: Props) {
-  const { workspace, role } = await requireWorkspace();
+  const { user, workspace, role } = await requireWorkspace();
   const { kind, page, done, batch } = viewSchema.parse(await searchParams);
-  const queue = await getQueue(workspace.id, { kind, page, showDone: done === '1' });
+  const [queue, delivery] = await Promise.all([
+    getQueue(workspace.id, { kind, page, showDone: done === '1' }),
+    getDelivery(workspace.id),
+  ]);
   return (
     <>
       <PageHeader
@@ -36,10 +40,12 @@ export default async function ApprovalsPage({ searchParams }: Props) {
       <Approvals
         key={kind}
         queue={queue}
+        delivery={delivery}
+        userId={user.id}
         showDone={done === '1'}
         justWritten={Boolean(batch)}
         isAdmin={hasRole(role, 'admin')}
-        sending={workspace.settings.onApprove === 'send'}
+        onApprove={workspace.settings.onApprove}
       />
     </>
   );

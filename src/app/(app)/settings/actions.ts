@@ -7,8 +7,10 @@ import { objectId } from '@/lib/ids';
 import { INVITE_ROLES } from '@/lib/roles';
 import { settingsSchema } from '@/lib/settings-schema';
 import { runAction } from '@/server/action-result';
-import { requireRole } from '@/server/auth/context';
+import { requireRole, requireWorkspace } from '@/server/auth/context';
 import { connectApollo, disconnectApollo } from '@/server/services/integrations';
+import { addFromText, listBlocked, removeEntry } from '@/server/services/do-not-contact';
+import { chooseMailbox, disconnectGmail } from '@/server/services/mailboxes';
 import * as team from '@/server/services/team';
 import { updateSettings } from '@/server/services/workspaces';
 
@@ -81,5 +83,39 @@ export async function disconnectApolloKey() {
   return runAction(async () => {
     await disconnectApollo(await requireAdmin());
     revalidatePath('/', 'layout');
+  });
+}
+
+/** Your own mailbox only, so you can always take your access back, whatever your role. */
+export async function disconnectMyGmail() {
+  return runAction(async () => {
+    const { user, workspace } = await requireWorkspace();
+    const result = await disconnectGmail({ userId: user.id, workspaceId: workspace.id });
+    revalidatePath('/', 'layout');
+    return result;
+  });
+}
+
+export async function setMailbox(userId: unknown) {
+  return runAction(async () => {
+    await chooseMailbox(await requireAdmin(), id.parse(userId));
+    revalidatePath('/', 'layout');
+  });
+}
+
+export async function blockContacts(text: unknown) {
+  return runAction(async () =>
+    addFromText(await requireAdmin(), z.string().max(1_000_000).parse(text)),
+  );
+}
+
+export async function unblockContact(entryId: unknown) {
+  return runAction(async () => removeEntry(await requireAdmin(), id.parse(entryId)));
+}
+
+export async function searchBlocked(q: unknown) {
+  return runAction(async () => {
+    const { workspaceId } = await requireAdmin();
+    return listBlocked(workspaceId, z.string().max(254).parse(q));
   });
 }

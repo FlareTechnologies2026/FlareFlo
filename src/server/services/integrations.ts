@@ -4,6 +4,7 @@ import { testKey } from '@/server/integrations/apollo';
 import { isClaudeReady } from '@/server/integrations/anthropic';
 import { Integration } from '@/server/db/models/integration';
 import { audit } from './audit';
+import { getMailboxes } from './mailboxes';
 
 export type ToolStatus = 'missing' | 'connected' | 'reauth' | 'ready' | 'unavailable';
 
@@ -20,11 +21,16 @@ const PROVIDERS = [
 ] as const;
 
 export async function listConnectedTools(workspaceId: string): Promise<ConnectedTool[]> {
-  const docs = await Integration.find({ workspaceId }, 'provider status').lean();
+  const [docs, { sender }] = await Promise.all([
+    Integration.find({ workspaceId }, 'provider status').lean(),
+    getMailboxes(workspaceId),
+  ]);
   const statusOf = (provider: string): ToolStatus => {
-    const own = docs.filter((d) => d.provider === provider);
-    if (!own.length) return 'missing';
-    return own.some((d) => d.status === 'needs_reauth') ? 'reauth' : 'connected';
+    // Several people can connect Gmail. The one that sends is the one that matters.
+    const status =
+      provider === 'gmail' ? sender?.status : docs.find((doc) => doc.provider === provider)?.status;
+    if (!status) return 'missing';
+    return status === 'needs_reauth' ? 'reauth' : 'connected';
   };
   return [
     ...PROVIDERS.map(([id, label]) => ({ id, label, status: statusOf(id) })),

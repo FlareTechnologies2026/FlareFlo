@@ -2,13 +2,15 @@ import { Types } from 'mongoose';
 import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ProviderError } from '@/lib/errors';
 import { leadFilterSchema, newLeadSchema } from '@/lib/leads';
+import { DoNotContact } from '@/server/db/models/do-not-contact';
 import { Icp } from '@/server/db/models/icp';
 import { Lead } from '@/server/db/models/lead';
 import { Workspace } from '@/server/db/models/workspace';
 import type { ApolloPerson } from '@/server/integrations/apollo';
 import { getAgenda } from '@/server/jobs/agenda';
 import { registerJobs } from '@/server/jobs';
-import { addLead, findBuyers, hotAndWarmIds, isBlocked, listLeads } from '@/server/services/leads';
+import { isBlocked } from '@/server/services/do-not-contact';
+import { addLead, findBuyers, hotAndWarmIds, listLeads } from '@/server/services/leads';
 import { failScoring, rescore, scoreLeads } from '@/server/services/scoring';
 import { setupTestDb } from './db';
 
@@ -85,7 +87,7 @@ describe('findBuyers', () => {
 
   it('drops excluded companies, blocked domains and people we already have', async () => {
     const id = await makeWorkspace();
-    await Workspace.updateOne({ _id: id }, { doNotContact: ['blocked.example'] });
+    await DoNotContact.create({ workspaceId: id, domain: 'blocked.example' });
     await Lead.create({
       workspaceId: id,
       kind: 'customer',
@@ -250,7 +252,7 @@ describe('adding by hand', () => {
 });
 
 it('matches do-not-contact entries by address and domain', () => {
-  const list = ['a@x.com', '@y.com'];
+  const list = ['a@x.com', 'y.com'];
   expect(isBlocked(list, { email: 'A@x.com' })).toBe(true);
   expect(isBlocked(list, { email: 'b@x.com' })).toBe(false);
   expect(isBlocked(list, { email: 'c@mail.y.com' })).toBe(true);

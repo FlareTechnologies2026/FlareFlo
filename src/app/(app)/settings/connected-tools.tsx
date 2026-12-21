@@ -19,9 +19,11 @@ const STATUS_LABEL: Partial<Record<ToolStatus, string>> = {
 interface ConnectedToolsProps {
   apollo: ToolStatus;
   canManage: boolean;
+  /** The other tools. */
+  children: React.ReactNode;
 }
 
-export function ConnectedTools({ apollo, canManage }: ConnectedToolsProps) {
+export function ConnectedTools({ apollo, canManage, children }: ConnectedToolsProps) {
   const confirm = useConfirm();
   const [error, setError] = useState('');
   const [pending, startTransition] = useTransition();
@@ -100,6 +102,7 @@ export function ConnectedTools({ apollo, canManage }: ConnectedToolsProps) {
         {!canManage && apollo !== 'connected' && (
           <p className="text-muted-foreground text-sm">Your founder or an admin can connect it.</p>
         )}
+        {children}
       </CardContent>
     </Card>
   );
