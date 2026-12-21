@@ -19,6 +19,11 @@ integrationSchema.index(
   { unique: true, partialFilterExpression: { provider: 'apollo' }, name: 'one_apollo' },
 );
 
+// And one Zoho CRM.
+integrationSchema.index(
+  { workspaceId: 1, provider: 1 },
+  { unique: true, partialFilterExpression: { provider: 'zoho' }, name: 'one_zoho' },
+);
 // Gmail is connected per person.
 integrationSchema.index(
   { workspaceId: 1, userId: 1 },
