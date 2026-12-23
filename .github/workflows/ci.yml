@@ -24,6 +24,13 @@ jobs:
       - run: npm run test:coverage
       - run: bash -n deploy/*.sh
 
+  docker:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker build .
+
   browser:
     runs-on: ubuntu-22.04
     timeout-minutes: 20

@@ -227,7 +227,7 @@ To upload decks on your own computer, sign in with the AWS CLI (`aws login` or `
 
 ## Phase 9: Hardening and deployment
 
-**Built:** the home page with live numbers, the next step and a checklist, example data, "Export my data" and "Delete workspace", limits, security headers, structured logs, optional Sentry, `/api/health`, more on the admin page, the emergency stop, key rotation, the deploy workflows, [deploy.md](../deploy.md) and [runbook.md](../runbook.md).
+**Built:** the home page with live numbers, the next step and a checklist, example data, "Export my data" and "Delete workspace", limits, security headers, structured logs, optional Sentry, `/api/health`, more on the admin page, the emergency stop, key rotation, the deploy workflows, `docs/deploy.md` (now [deploy/README.md](../../deploy/README.md)) and [runbook.md](../runbook.md).
 
 **Security review: found and fixed**
 - **Error texts could reach the log.** Messages from MongoDB and other services can hold email addresses. Now only the kind of error, its code and the place in the code are logged, and Sentry gets the same.
@@ -255,6 +255,25 @@ To upload decks on your own computer, sign in with the AWS CLI (`aws login` or `
 - **EC2.** The release was built, installed without development packages and started on a Windows computer, and it became healthy. The deploy script ran on Ubuntu with stand-ins for PM2 and npm. Nginx, Certbot, PM2, the SSM script and the GitHub workflows have not run for real.
 - Real Sentry.
 
+## After phase 9: deployment like Flare CRM
+
+**Changed:** FlareFlo now deploys the way Flare CRM really runs: Docker, Caddy, Amazon ECR and AWS Systems Manager (SSM). The deploy files of phase 9 used Nginx, PM2 and SSH, because the build docs described the CRM that way. They are gone, and so is the optional test copy of `develop`. The app itself works the same.
+
+**Decisions**
+- **One image, two programs.** `web` and `worker` run from the same image, so they are always the same version. GitHub builds it, and the server never builds anything.
+- **Deploys are manual only.** Merging never deploys. The variable `DEPLOY_PRODUCTION` is not used any more.
+- **No SSH port.** GitHub starts a deploy through SSM, and people open a shell with Session Manager.
+- **The deploy files travel in the image.** Only `deploy/bootstrap.sh` is installed on the server by hand.
+- **A version that isn't healthy is rolled back** to the last good one. Settings are not: a wrong setting has to be corrected.
+- **The sign-in limit now needs Caddy**, which sets the address of the visitor.
+- **SES can be in another region** than the server and S3, because it is approved in Sydney.
+
+**Env vars added:** `SES_REGION` (optional; without it, SES uses `AWS_REGION`). `SITE_DOMAIN` is new in Parameter Store, but only Caddy reads it.
+
+**Tested on a developer's computer:** the image, the three containers against a throwaway MongoDB, HTTPS through Caddy with a test certificate, the worker's clean exit on SIGTERM (still open since phase 1), and the runbook's commands for a new `ENCRYPTION_KEY`, on an empty database.
+
+**Not tested yet:** the real ECR, SSM and IAM, and the Deploy workflow in GitHub.
+
 ## What's live / what's next
 
 **Live:** nothing yet. All nine phases are built and tested against stand-ins, not against the real Google, Apollo, Claude, Zoho, S3 and SES.
@@ -262,6 +281,6 @@ To upload decks on your own computer, sign in with the AWS CLI (`aws login` or `
 **Next, in this order**
 1. Start Google's verification for the Gmail scopes. It takes weeks. Until then only people on the test list can connect Gmail.
 2. Try each real service once with test accounts: the "Not tested yet" lists above.
-3. Follow [deploy.md](../deploy.md) on a new server, and correct it where it is wrong.
+3. Follow [deploy/README.md](../../deploy/README.md) on a new server, and correct it where it is wrong.
 4. Invite the first few founders with "Save to Gmail drafts", not "Send right away".
 5. Then [BACKLOG.md](BACKLOG.md), starting with switching between workspaces.

@@ -1,0 +1,13 @@
+# Caddy gets and renews the HTTPS certificate by itself, and passes requests to the web app.
+{$SITE_DOMAIN} {
+	encode zstd gzip
+	# Pitch decks are 20 MB at most.
+	request_body {
+		max_size 25MB
+	}
+	reverse_proxy web:3100 {
+		# Set here, so a visitor can't send their own. The sign-in limit and the log rely on them.
+		header_up X-Real-IP {remote_host}
+		header_up X-Request-Id {http.request.uuid}
+	}
+}

@@ -1,0 +1,66 @@
+# Run by deploy.sh from /opt/flareflo/release. deploy.sh exports ECR_IMAGE, IMAGE_TAG and SITE_DOMAIN.
+# The app's settings come from /opt/flareflo/.env, written from SSM Parameter Store on every deploy.
+name: flareflo
+
+x-app: &app
+  image: ${ECR_IMAGE:?ECR_IMAGE is not set}:${IMAGE_TAG:?IMAGE_TAG is not set}
+  env_file:
+    - path: /opt/flareflo/.env
+      format: raw # keeps $ and quotes in secrets exactly as written
+  restart: unless-stopped
+  init: true
+  logging: &logging
+    driver: json-file
+    options:
+      max-size: '10m'
+      max-file: '5'
+
+services:
+  web:
+    <<: *app
+    mem_limit: 900m
+    # Only Caddy can reach it. It is not published on the server.
+    expose:
+      - '3100'
+    # Checks the site, the database and the worker's sign of life.
+    healthcheck:
+      test:
+        [
+          'CMD',
+          'node',
+          '-e',
+          "fetch('http://127.0.0.1:3100/api/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))",
+        ]
+      interval: 10s
+      timeout: 8s
+      start_period: 60s
+      retries: 3
+
+  worker:
+    <<: *app
+    command: ['node', 'dist/worker.js']
+    mem_limit: 600m
+    # An email on its way may take 35 seconds to finish. Killing it means nobody knows if it went.
+    stop_grace_period: 45s
+
+  caddy:
+    # To update: docker buildx imagetools inspect caddy:2-alpine
+    image: caddy:2-alpine@sha256:003a97808e781aa9f7e75cc2f43d34d461099031faf5e20faefb9f61126836f0
+    restart: unless-stopped
+    depends_on:
+      - web
+    environment:
+      SITE_DOMAIN: ${SITE_DOMAIN:?SITE_DOMAIN is not set}
+    ports:
+      - '80:80'
+      - '443:443'
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    logging: *logging
+
+# Certificates live here, so they survive restarts and deploys.
+volumes:
+  caddy_data:
+  caddy_config:

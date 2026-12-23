@@ -7,7 +7,7 @@ import { connectDb } from '@/server/db/connect';
 import { takeOne } from '@/server/services/rate-limit';
 import { signIn, signOut } from '.';
 
-/** Nginx sets this header itself, so a visitor can't make one up. Without Nginx there is no limit. */
+/** Caddy sets this header itself, so a visitor can't make one up. Without Caddy there is no limit. */
 async function limitSignIn() {
   const ip = (await headers()).get('x-real-ip');
   if (!ip) return;

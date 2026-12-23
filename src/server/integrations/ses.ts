@@ -7,12 +7,13 @@ import { NotConnected, ProviderError } from '@/lib/errors';
 let client: SESv2Client | undefined;
 
 export async function sendNotice(email: { to: string; subject: string; text: string }) {
-  const { SES_FROM, SES_CONFIGURATION_SET, SES_BASE_URL, AWS_REGION } = getEnv();
-  if (!SES_FROM || !AWS_REGION) {
+  const { SES_FROM, SES_REGION, SES_CONFIGURATION_SET, SES_BASE_URL, AWS_REGION } = getEnv();
+  const region = SES_REGION ?? AWS_REGION;
+  if (!SES_FROM || !region) {
     throw new NotConnected("Email notices aren't set up on FlareFlo yet.");
   }
   client ??= new SESv2Client({
-    region: AWS_REGION,
+    region,
     maxAttempts: 3,
     ...(SES_BASE_URL && { endpoint: SES_BASE_URL }),
   });

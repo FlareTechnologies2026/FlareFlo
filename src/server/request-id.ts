@@ -12,7 +12,7 @@ async function givenId() {
   }
 }
 
-/** For server actions and routes. Uses the id that Nginx or `proxy.ts` gave the request. */
+/** For server actions and routes. Uses the id that Caddy or `proxy.ts` gave the request. */
 export async function inRequest<T>(work: () => Promise<T>) {
   const given = await givenId();
   return withRequestId(given && /^[\w-]{8,64}$/.test(given) ? given : randomUUID(), work);

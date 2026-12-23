@@ -1,17 +1,143 @@
+# Production deploy: test, build the image and push it to ECR, then deploy it to the EC2 instance through SSM.
+# See deploy/README.md for the runbook, the one-time AWS setup and the exact names of the secrets and variables.
+#
+# MANUAL ONLY: a merge or push to main never deploys. A person starts it with Actions -> Deploy -> Run workflow,
+# choosing the main branch (the jobs do nothing on any other branch). That click is the approval step.
+#   - leave image_tag empty to test, build and deploy the current main;
+#   - set image_tag to a commit SHA that is already in ECR to redeploy or roll back without rebuilding.
+#
+# AWS access uses two restricted IAM users with access keys (OIDC is not available yet):
+#   build  : can only push to the one ECR repository  -> repository secrets AWS_BUILD_ACCESS_KEY_ID / AWS_BUILD_SECRET_ACCESS_KEY
+#   deploy : can only run SSM commands on the one instance -> secrets of the "aws-production" GitHub environment
+#            AWS_DEPLOY_ACCESS_KEY_ID / AWS_DEPLOY_SECRET_ACCESS_KEY (only jobs that use that environment can read them)
+# To switch to OIDC later, change only the "Configure AWS credentials" step in each job (use role-to-assume and add
+# "id-token: write" to that job's permissions).
 name: Deploy
+
 on:
-  push:
-    branches: [main]
-permissions:
-  contents: read
+  workflow_dispatch:
+    inputs:
+      image_tag:
+        description: 'Existing image tag (commit SHA) to redeploy or roll back to. Leave empty to build and deploy this commit.'
+        required: false
+        default: ''
+
+permissions: {}
+
+# Two deploys never overlap; a second one waits for the first.
 concurrency:
-  group: deploy-production # one at a time, and never stop one halfway
+  group: deploy-production
+  cancel-in-progress: false
+
+env:
+  AWS_REGION: ${{ vars.AWS_REGION }}
+  ECR_REPOSITORY: ${{ vars.ECR_REPOSITORY }}
+
 jobs:
-  release:
-    # Off until the server is ready: set the repository variable DEPLOY_PRODUCTION to "on".
-    if: vars.DEPLOY_PRODUCTION == 'on'
-    uses: ./.github/workflows/release.yml
-    with:
-      stage: production
-      url: https://flareflo.flaretechnologies.in
-    secrets: inherit
+  test:
+    if: github.ref == 'refs/heads/main' && inputs.image_tag == ''
+    runs-on: ubuntu-22.04 # the test MongoDB has builds for this version
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run lint
+      - run: npm run typecheck
+      - run: npm test
+
+  build-and-push:
+    needs: test
+    if: github.ref == 'refs/heads/main' && inputs.image_tag == ''
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Configure AWS credentials (build user, ECR push only)
+        uses: aws-actions/configure-aws-credentials@e1253824e5c10ff9df46874f81ed3ec929e19cfd # v6.3.0
+        with:
+          aws-access-key-id: ${{ secrets.AWS_BUILD_ACCESS_KEY_ID }}
+          aws-secret-access-key: ${{ secrets.AWS_BUILD_SECRET_ACCESS_KEY }}
+          aws-region: ${{ env.AWS_REGION }}
+      - name: Log in to Amazon ECR
+        id: ecr
+        uses: aws-actions/amazon-ecr-login@7290e214a610b32bc0eef81748948b6d466a8783 # v2.2.0
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      - name: Build and push (tag = commit SHA)
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          platforms: linux/amd64
+          push: true
+          provenance: false
+          tags: ${{ steps.ecr.outputs.registry }}/${{ env.ECR_REPOSITORY }}:${{ github.sha }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+  deploy:
+    needs: [test, build-and-push]
+    # Runs when the jobs above succeeded or were skipped (redeploy of an existing tag), never after a failure.
+    if: ${{ !cancelled() && !failure() && github.ref == 'refs/heads/main' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    environment: aws-production
+    permissions:
+      contents: read
+    env:
+      IMAGE_TAG: ${{ inputs.image_tag || github.sha }}
+      EC2_INSTANCE_ID: ${{ vars.EC2_INSTANCE_ID }}
+    steps:
+      - name: Check inputs
+        run: |
+          [[ "$IMAGE_TAG" =~ ^[A-Za-z0-9_.-]{1,128}$ ]] || { echo "Invalid image tag"; exit 1; }
+          [[ "$AWS_REGION" =~ ^[a-z0-9-]+$ ]] || { echo "Repository variable AWS_REGION is missing or invalid"; exit 1; }
+          [[ "$ECR_REPOSITORY" =~ ^[a-z0-9._/-]+$ ]] || { echo "Repository variable ECR_REPOSITORY is missing or invalid"; exit 1; }
+          [[ "$EC2_INSTANCE_ID" =~ ^i-[a-z0-9]+$ ]] || { echo "Repository variable EC2_INSTANCE_ID is missing or invalid"; exit 1; }
+      - name: Configure AWS credentials (deploy user, SSM on one instance only)
+        uses: aws-actions/configure-aws-credentials@e1253824e5c10ff9df46874f81ed3ec929e19cfd # v6.3.0
+        with:
+          aws-access-key-id: ${{ secrets.AWS_DEPLOY_ACCESS_KEY_ID }}
+          aws-secret-access-key: ${{ secrets.AWS_DEPLOY_SECRET_ACCESS_KEY }}
+          aws-region: ${{ env.AWS_REGION }}
+      - name: Deploy through SSM Run Command
+        run: |
+          set -euo pipefail
+          # /usr/local/bin/flareflo-deploy is the small bootstrap script installed once on the server (deploy/bootstrap.sh).
+          cmd="AWS_REGION=${AWS_REGION} ECR_REPOSITORY=${ECR_REPOSITORY} /usr/local/bin/flareflo-deploy ${IMAGE_TAG}"
+          params="$(jq -nc --arg c "$cmd" '{commands: [$c], executionTimeout: ["900"]}')"
+          command_id="$(aws ssm send-command \
+            --instance-ids "$EC2_INSTANCE_ID" \
+            --document-name AWS-RunShellScript \
+            --comment "Deploy flareflo ${IMAGE_TAG}" \
+            --parameters "$params" \
+            --query 'Command.CommandId' --output text)"
+          echo "SSM command: ${command_id}"
+
+          # `aws ssm wait` gives up after about 100 s, so keep waiting while the command is still running.
+          sleep 5
+          status=Pending
+          for _ in $(seq 1 12); do
+            aws ssm wait command-executed --command-id "$command_id" --instance-id "$EC2_INSTANCE_ID" || true
+            status="$(aws ssm get-command-invocation --command-id "$command_id" --instance-id "$EC2_INSTANCE_ID" --query Status --output text)"
+            case "$status" in Pending|InProgress|Delayed) ;; *) break ;; esac
+          done
+
+          echo "::group::Command output"
+          aws ssm get-command-invocation --command-id "$command_id" --instance-id "$EC2_INSTANCE_ID" --query StandardOutputContent --output text
+          echo "::endgroup::"
+          echo "::group::Command errors"
+          aws ssm get-command-invocation --command-id "$command_id" --instance-id "$EC2_INSTANCE_ID" --query StandardErrorContent --output text
+          echo "::endgroup::"
+
+          if [ "$status" != "Success" ]; then
+            echo "Deploy failed (SSM status: ${status})"
+            exit 1
+          fi
+          echo "Deployed ${IMAGE_TAG}"

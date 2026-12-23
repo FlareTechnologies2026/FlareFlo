@@ -1,0 +1,17 @@
+.git
+.github
+.claude
+.next
+dist
+docs
+e2e
+coverage
+test-results
+playwright-report
+**/node_modules
+**/*.md
+**/.env*
+**/*.pem
+**/*.log
+**/*.tgz
+**/*.zip
