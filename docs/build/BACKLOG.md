@@ -17,6 +17,6 @@ Things found while building that belong to a later phase.
 - **City names with two spellings**, such as Bangalore and Bengaluru, count as two cities in the founders' club. An admin can free the double seat. A fixed list of cities would solve it.
 - **An email when a 1:1 request is accepted.** The founder who asked sees it on the page only.
 - **Security policy for styles.** `style-src` allows inline styles, because Radix and Sonner set them from code. Scripts are strict.
-- **Restarts without a gap.** A deploy stops the web app for a second or two. PM2's cluster mode or a second server would solve it.
+- **Restarts without a gap.** A deploy stops the web app for a second or two. A second web container behind Caddy would solve it.
 - **A record of deleted workspaces.** Deleting removes the audit log too. Only the server's log says that a workspace was deleted, and when.
 - **Delete an account.** People can delete a workspace and leave the founders' club, but their sign-in record (name, email, picture) stays.

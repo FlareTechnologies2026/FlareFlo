@@ -23,6 +23,8 @@ const envSchema = z.object({
   AWS_REGION: optional(z.string().min(1)),
   /** Email notices to founders. Without it the app runs, but only shows requests in the app. */
   SES_FROM: optional(z.string().min(3)),
+  /** Only when SES is in another region than AWS_REGION. */
+  SES_REGION: optional(z.string().min(1)),
   SES_CONFIGURATION_SET: optional(z.string().min(1)),
   /** People of FlareFlo itself, who can open /admin. Separate with commas. */
   FLARE_ADMIN_EMAILS: z

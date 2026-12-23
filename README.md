@@ -3,7 +3,7 @@
 A sales team in a box for early-stage B2B founders.
 
 - **Set up and run:** [docs/build/PROGRESS.md](docs/build/PROGRESS.md)
-- **Deploy and run in production:** [docs/deploy.md](docs/deploy.md), [docs/runbook.md](docs/runbook.md)
+- **Deploy and run in production:** [deploy/README.md](deploy/README.md), [docs/runbook.md](docs/runbook.md)
 - **Product, stack and conventions:** [docs/build/00-overview.md](docs/build/00-overview.md)
 
 | Command                                         | What it does         |
